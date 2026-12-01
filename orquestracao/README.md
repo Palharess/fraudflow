@@ -10,6 +10,7 @@ próprio n8n.
 | `01 · Saúde do FraudFlow` | a cada 5 min | Verifica as duas APIs (`/health`), o job do Dataflow e a pontuação do streaming. Grava cada verificação em `ops.verificacoes_saude` e avisa por e-mail quando um componente muda de estado |
 | `02 · Alerta de fraude por e-mail` | a cada minuto | Busca as transações barradas (REVISAR e BLOQUEAR) ainda não avisadas, manda um e-mail com todas e registra o envio em `ops.alertas_enviados` |
 | `03 · Avaliação diária do modelo` | todo dia às 6h | Batch: junta as decisões do dia aos rótulos do holdout, grava `gold.avaliacao_modelo_diaria` e manda o relatório |
+| `04 · Gerar transações` | dias úteis às 9h, ou à mão | Dispara o Cloud Run Job `fraudflow-gerador` por 10 minutos a 5 transações/s, se não houver outra execução em andamento. Cada execução continua de onde a anterior parou (cursor no GCS) |
 
 ## Decisões
 
@@ -63,6 +64,14 @@ pede a senha sem mostrá-la e a manda direto para o n8n:
 
 ```bash
 bash orquestracao/credencial_gmail.sh
+```
+
+O gerador como Cloud Run Job (depois do `setup_n8n.sh`, que cria a conta do
+n8n que vai dispará-lo). `INICIO` põe o cursor numa linha do fraudTest; sem
+ele, o cursor existente é mantido:
+
+```bash
+INICIO=30000 bash producer/deploy.sh
 ```
 
 Por fim, os workflows:

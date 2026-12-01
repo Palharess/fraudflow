@@ -1,0 +1,267 @@
+{
+  "id": "FraudflowGerador",
+  "name": "04 · Gerar transações (dias úteis às 9h)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1-5"
+            }
+          ]
+        }
+      },
+      "id": "5723a32c-ceb4-5872-b0fb-e216ee70cb1b",
+      "name": "Dias úteis às 9h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "365f9355-93b3-531e-8509-61809f28ca84",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Quanto tempo e a que ritmo o gerador publica nesta execução. Para uma\n// demonstração, mude aqui e clique em \"Execute workflow\".\nconst minutos = 10;\nconst taxa = 5; // transações por segundo\nreturn [{\n  json: {\n    minutos,\n    taxa,\n    // Argumentos do publisher.py; o cursor vem da variável do próprio job.\n    args: [`--duracao=${minutos * 60}`, `--taxa=${taxa}`, '--invalidos=10', '--intervalo-invalidos=300'],\n  },\n}];\n"
+      },
+      "id": "81b26b2b-37d6-5739-b55a-1e8eb5b95ec2",
+      "name": "Parâmetros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Metadata-Flavor",
+              "value": "Google"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "ed816201-d521-53a4-80a9-46617ad02527",
+      "name": "Token do GCP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "notes": "Token de acesso da conta de serviço da VM, pelo servidor de metadados: sem chave guardada."
+    },
+    {
+      "parameters": {
+        "url": "=https://run.googleapis.com/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/locations/{{ $env.FRAUDFLOW_REGIAO }}/jobs/fraudflow-gerador/executions?pageSize=5",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a44d5af4-1e38-5e36-a8c1-bddf26398c1e",
+      "name": "Execuções do gerador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Uma execução por vez: duas ao mesmo tempo leriam o mesmo cursor e\n// publicariam as mesmas transações.\nconst execucoes = $input.first().json.executions ?? [];\nconst emAndamento = execucoes.find((e) => !e.completionTime);\nreturn [{\n  json: {\n    livre: !emAndamento,\n    execucao_em_andamento: emAndamento?.name?.split('/').pop() ?? null,\n  },\n}];\n"
+      },
+      "id": "3d8b2517-e043-5e52-85a9-0fbac6458e3a",
+      "name": "Já está rodando?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5c53b977-72a0-5f7c-af70-6bc4f24d6666",
+              "leftValue": "={{ $json.livre }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a73eb9aa-6897-5e87-8e24-08f4e356465c",
+      "name": "Gerador livre?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://run.googleapis.com/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/locations/{{ $env.FRAUDFLOW_REGIAO }}/jobs/fraudflow-gerador:run",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { overrides: { containerOverrides: [{ args: $('Parâmetros').first().json.args }] } } }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "bdd57bef-77f8-5ac7-a9e8-3f65bc3b0ac7",
+      "name": "Disparar gerador",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ],
+      "notes": "Cloud Run Admin API v2: jobs.run com os argumentos desta execução"
+    }
+  ],
+  "connections": {
+    "Dias úteis às 9h": {
+      "main": [
+        [
+          {
+            "node": "Parâmetros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Parâmetros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parâmetros": {
+      "main": [
+        [
+          {
+            "node": "Token do GCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token do GCP": {
+      "main": [
+        [
+          {
+            "node": "Execuções do gerador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execuções do gerador": {
+      "main": [
+        [
+          {
+            "node": "Já está rodando?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Já está rodando?": {
+      "main": [
+        [
+          {
+            "node": "Gerador livre?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gerador livre?": {
+      "main": [
+        [
+          {
+            "node": "Disparar gerador",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true,
+    "errorWorkflow": "FraudflowErros01"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Dispara o Cloud Run Job fraudflow-gerador, que publica transações no Pub/Sub pelo tempo e no ritmo escolhidos e continua de onde a execução anterior parou."
+}
