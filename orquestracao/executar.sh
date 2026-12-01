@@ -22,10 +22,19 @@ gcloud compute ssh "$VM" --project="$PROJECT_ID" --zone="$ZONE" --tunnel-through
 python3 -c '
 import json, sys
 texto = sys.stdin.read()
+# Antes do JSON da execução o n8n imprime linhas de log, que podem ter chaves.
+execucao = None
 inicio = texto.find("{")
-if inicio < 0:
-    sys.exit("O n8n não devolveu resultado:\n" + texto[-2000:])
-execucao, _ = json.JSONDecoder().raw_decode(texto[inicio:])
+while inicio >= 0 and execucao is None:
+    try:
+        candidato, _ = json.JSONDecoder().raw_decode(texto[inicio:])
+        if isinstance(candidato, dict) and "data" in candidato:
+            execucao = candidato
+    except ValueError:
+        pass
+    inicio = texto.find("{", inicio + 1)
+if execucao is None:
+    sys.exit("O n8n não devolveu o resultado da execução:\n" + texto[-2000:])
 resultado = execucao["data"]["resultData"]
 for no, rodadas in resultado["runData"].items():
     situacao = rodadas[0]["executionStatus"]
