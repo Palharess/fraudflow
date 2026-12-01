@@ -108,4 +108,5 @@ bash orquestracao/exportar.sh && git diff orquestracao/
 | [`vm/startup.sh`](vm/startup.sh) | Script de inicialização da VM: sobe o contêiner do n8n com a configuração dos metadados |
 | [`credencial_gmail.sh`](credencial_gmail.sh) | Cria a credencial SMTP `Gmail FraudFlow` no n8n |
 | [`importar.sh`](importar.sh) / [`exportar.sh`](exportar.sh) | Levam os workflows do repositório para o n8n e de volta |
+| [`execucoes.sh`](execucoes.sh) | Últimas execuções do n8n (workflow, resultado, duração), sem abrir a interface |
 | [`comum.sh`](comum.sh) | Nome da VM, zona e o atalho de SSH usados pelos scripts |
