@@ -22,11 +22,22 @@ CONTA_N8N="fraudflow-n8n@${PROJECT_ID}.iam.gserviceaccount.com"
 CURSOR="gs://${BUCKET}/gerador/cursor.json"
 IMAGEM="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORIO}/${JOB}:$(date +%Y%m%d-%H%M%S)"
 
+# Uma conta recém-criada leva alguns segundos para valer no IAM: a primeira
+# concessão de papel é repetida até ela ser reconhecida.
+tentar() {
+  for _ in 1 2 3 4 5 6; do
+    "$@" 2>/dev/null && return 0
+    echo "  esperando a conta de serviço valer no IAM..."
+    sleep 10
+  done
+  "$@"
+}
+
 echo "== Conta de serviço do gerador"
 gcloud iam service-accounts describe "$CONTA" --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud iam service-accounts create "$JOB" --display-name="FraudFlow gerador" --project="$PROJECT_ID"
 # Publicar só no tópico das transações.
-gcloud pubsub topics add-iam-policy-binding "$TOPICO" --project="$PROJECT_ID" \
+tentar gcloud pubsub topics add-iam-policy-binding "$TOPICO" --project="$PROJECT_ID" \
   --member="serviceAccount:${CONTA}" --role=roles/pubsub.publisher --quiet >/dev/null
 # No bucket: ler o fraudTest e ler/gravar o cursor, nada além. As condições
 # exigem o acesso uniforme no bucket; sem ele, o papel vale para o bucket todo.
