@@ -82,11 +82,16 @@ else
 fi
 
 echo "== Permissão do n8n"
-# Disparar o job (com outros argumentos) e ver as execuções, só deste job.
+# Disparar o job com outros argumentos (duração e taxa) exige
+# run.jobs.runWithOverrides, que o run.invoker não tem; o run.developer tem.
+# O papel vale só para este job, não para o projeto.
 if gcloud iam service-accounts describe "$CONTA_N8N" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud run jobs add-iam-policy-binding "$JOB" --project="$PROJECT_ID" --region="$REGION" \
+    --member="serviceAccount:${CONTA_N8N}" --role=roles/run.developer --quiet >/dev/null
+  # Versões anteriores deste script davam run.invoker e run.viewer, já cobertos.
   for papel in roles/run.invoker roles/run.viewer; do
-    gcloud run jobs add-iam-policy-binding "$JOB" --project="$PROJECT_ID" --region="$REGION" \
-      --member="serviceAccount:${CONTA_N8N}" --role="$papel" --quiet >/dev/null
+    gcloud run jobs remove-iam-policy-binding "$JOB" --project="$PROJECT_ID" --region="$REGION" \
+      --member="serviceAccount:${CONTA_N8N}" --role="$papel" --quiet >/dev/null 2>&1 || true
   done
   echo "  $CONTA_N8N pode disparar $JOB"
 else
