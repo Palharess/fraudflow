@@ -46,7 +46,8 @@ for arquivo in sql/ops/50_ops_tabelas.sql sql/ops/51_gold_stream.sql sql/ops/52_
                sql/ops/53_permissoes_n8n.sql; do
   echo "  $arquivo"
   sed -e "s/\${PROJECT_ID}/${PROJECT_ID}/g" -e "s/\${BUCKET}/${BUCKET}/g" -e "s/\${CONTA_N8N}/${CONTA}/g" "$arquivo" |
-    bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet >/dev/null
+    bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet ||
+    { echo "  ERRO em $arquivo (mensagem do bq acima)"; exit 1; }
 done
 
 echo "== Firewall"
