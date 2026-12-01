@@ -109,4 +109,5 @@ bash orquestracao/exportar.sh && git diff orquestracao/
 | [`credencial_gmail.sh`](credencial_gmail.sh) | Cria a credencial SMTP `Gmail FraudFlow` no n8n |
 | [`importar.sh`](importar.sh) / [`exportar.sh`](exportar.sh) | Levam os workflows do repositório para o n8n e de volta |
 | [`execucoes.sh`](execucoes.sh) | Últimas execuções do n8n (workflow, resultado, duração), sem abrir a interface |
+| [`executar.sh`](executar.sh) | Executa um workflow agora pelo número (`executar.sh 04` dispara o gerador) e mostra cada nó |
 | [`comum.sh`](comum.sh) | Nome da VM, zona e o atalho de SSH usados pelos scripts |
