@@ -6,7 +6,7 @@ próprio n8n.
 
 | Workflow | Quando | O que faz |
 |---|---|---|
-| `00 · Avisar falhas de workflow` | quando outro workflow falha | Manda um e-mail com o workflow, o nó e o erro. É o *error workflow* de todos os outros |
+| `00 · Avisar falhas de workflow` | quando outro workflow falha | Manda um e-mail com o workflow, o nó e o erro. É o *error workflow* de todos os outros. O mesmo erro repetido só é avisado de novo depois de 30 minutos, com a contagem das repetições |
 | `01 · Saúde do FraudFlow` | a cada 5 min | Verifica as duas APIs (`/health`), o job do Dataflow e a pontuação do streaming. Grava cada verificação em `ops.verificacoes_saude` e avisa por e-mail quando um componente muda de estado |
 | `02 · Alerta de fraude por e-mail` | a cada minuto | Busca as transações barradas (REVISAR e BLOQUEAR) ainda não avisadas, manda um e-mail com todas e registra o envio em `ops.alertas_enviados` |
 | `03 · Avaliação diária do modelo` | todo dia às 6h | Batch: junta as decisões do dia aos rótulos do holdout, grava `gold.avaliacao_modelo_diaria` e manda o relatório |
@@ -25,6 +25,9 @@ próprio n8n.
 - **Sem porta aberta.** O n8n escuta só em `127.0.0.1` dentro da VM. A
   interface é acessada por túnel SSH via IAP, e o firewall só aceita SSH vindo
   da faixa do IAP.
+- **Nomes completos no BigQuery.** As consultas usam `projeto.dataset.objeto`,
+  com o projeto vindo da variável `FRAUDFLOW_PROJETO`. O dataset padrão da API
+  não vale para função de tabela nem procedimento.
 - **Consultas parametrizadas.** Valores como a janela de alertas e o dia
   avaliado vão como parâmetros do BigQuery (`@janela_minutos`, `@dia`), nunca
   concatenados no texto da consulta.

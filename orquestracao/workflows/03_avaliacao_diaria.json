@@ -87,7 +87,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {\n  query: \"CALL avaliar_dia(@dia)\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"dia\", parameterType: { type: \"DATE\" }, parameterValue: { value: $('Escolher o dia').first().json.dia } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 120000\n} }}",
+        "jsonBody": "={{ {\n  query: \"CALL `${PROJECT_ID}.ops.avaliar_dia`(@dia)\".replaceAll(\"${PROJECT_ID}\", $env.FRAUDFLOW_PROJETO),\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"dia\", parameterType: { type: \"DATE\" }, parameterValue: { value: $('Escolher o dia').first().json.dia } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 120000\n} }}",
         "options": {
           "timeout": 130000
         }
@@ -117,7 +117,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {\n  query: \"SELECT * FROM gold.avaliacao_modelo_diaria WHERE dia = @dia\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"dia\", parameterType: { type: \"DATE\" }, parameterValue: { value: $('Escolher o dia').first().json.dia } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
+        "jsonBody": "={{ {\n  query: \"SELECT * FROM `${PROJECT_ID}.gold.avaliacao_modelo_diaria` WHERE dia = @dia\".replaceAll(\"${PROJECT_ID}\", $env.FRAUDFLOW_PROJETO),\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"dia\", parameterType: { type: \"DATE\" }, parameterValue: { value: $('Escolher o dia').first().json.dia } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
         "options": {
           "timeout": 130000
         }

@@ -152,7 +152,7 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ {\n  query: \"SELECT * FROM vw_saude_streaming\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
+        "jsonBody": "={{ {\n  query: \"SELECT * FROM `${PROJECT_ID}.ops.vw_saude_streaming`\".replaceAll(\"${PROJECT_ID}\", $env.FRAUDFLOW_PROJETO),\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  parameterMode: \"NAMED\",\n  queryParameters: [],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
         "options": {
           "timeout": 130000,
           "response": {

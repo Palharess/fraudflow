@@ -15,10 +15,23 @@
     },
     {
       "parameters": {
+        "jsCode": "// Um workflow agendado a cada minuto que quebra falharia a cada minuto. O\n// mesmo erro (workflow, nó e mensagem) só vira e-mail de novo depois de 30\n// minutos; as repetições do intervalo são contadas e vão no próximo aviso.\nconst INTERVALO_MS = 30 * 60 * 1000;\nconst { workflow, execution } = $input.first().json;\nconst chave = [workflow.id, execution.lastNodeExecuted, execution.error?.message].join(' | ');\n\nconst avisados = $getWorkflowStaticData('global');\nconst agora = Date.now();\nconst anterior = avisados[chave];\nif (anterior && agora - anterior.em < INTERVALO_MS) {\n  anterior.repeticoes += 1;\n  return [];\n}\navisados[chave] = { em: agora, repeticoes: 0 };\n// Não deixa os dados estáticos crescerem para sempre.\nfor (const [k, v] of Object.entries(avisados)) {\n  if (agora - v.em > 24 * INTERVALO_MS) delete avisados[k];\n}\nreturn [{ json: { ...$input.first().json, repeticoes: anterior?.repeticoes ?? 0 } }];\n"
+      },
+      "id": "9e329196-ceef-5f08-a9ce-9ac62fb614b4",
+      "name": "Erro novo?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
         "fromEmail": "={{ $env.FRAUDFLOW_EMAIL_REMETENTE }}",
         "toEmail": "={{ $env.FRAUDFLOW_EMAIL_DESTINO }}",
         "subject": "=[FraudFlow] Falha no workflow {{ $json.workflow.name }}",
-        "html": "=<p>O workflow <b>{{ $json.workflow.name }}</b> falhou{{ $json.execution.lastNodeExecuted ? ' no nó <b>' + $json.execution.lastNodeExecuted + '</b>' : '' }}.</p><p>Erro: {{ $json.execution.error?.message }}</p>{{ $json.execution.error?.description ? '<p>Detalhe: ' + $json.execution.error.description + '</p>' : '' }}<p>Execução {{ $json.execution.id }} ({{ $json.execution.mode }}).</p>",
+        "html": "=<p>O workflow <b>{{ $json.workflow.name }}</b> falhou{{ $json.execution.lastNodeExecuted ? ' no nó <b>' + $json.execution.lastNodeExecuted + '</b>' : '' }}.</p><p>Erro: {{ $json.execution.error?.message }}</p>{{ $json.execution.error?.description ? '<p>Detalhe: ' + $json.execution.error.description + '</p>' : '' }}<p>Execução {{ $json.execution.id }} ({{ $json.execution.mode }}).</p>{{ $json.repeticoes ? '<p>O mesmo erro se repetiu ' + $json.repeticoes + ' vez(es) desde o último aviso.</p>' : '' }}",
         "options": {
           "appendAttribution": false
         }
@@ -28,7 +41,7 @@
       "type": "n8n-nodes-base.emailSend",
       "typeVersion": 2.1,
       "position": [
-        240,
+        480,
         300
       ],
       "credentials": {
@@ -42,6 +55,17 @@
   ],
   "connections": {
     "Quando um workflow falhar": {
+      "main": [
+        [
+          {
+            "node": "Erro novo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Erro novo?": {
       "main": [
         [
           {
@@ -61,5 +85,5 @@
   "active": false,
   "pinData": {},
   "tags": [],
-  "description": "Workflow de erro dos demais: qualquer execução que falhe manda um e-mail."
+  "description": "Workflow de erro dos demais: uma execução que falha manda um e-mail; o mesmo erro repetido só é avisado de novo depois de 30 minutos."
 }
