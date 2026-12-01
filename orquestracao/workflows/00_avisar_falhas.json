@@ -1,0 +1,65 @@
+{
+  "id": "FraudflowErros01",
+  "name": "00 · Avisar falhas de workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "e3139393-aa5f-5da9-914a-805eaf5580b7",
+      "name": "Quando um workflow falhar",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.FRAUDFLOW_EMAIL_REMETENTE }}",
+        "toEmail": "={{ $env.FRAUDFLOW_EMAIL_DESTINO }}",
+        "subject": "=[FraudFlow] Falha no workflow {{ $json.workflow.name }}",
+        "html": "=<p>O workflow <b>{{ $json.workflow.name }}</b> falhou{{ $json.execution.lastNodeExecuted ? ' no nó <b>' + $json.execution.lastNodeExecuted + '</b>' : '' }}.</p><p>Erro: {{ $json.execution.error?.message }}</p>{{ $json.execution.error?.description ? '<p>Detalhe: ' + $json.execution.error.description + '</p>' : '' }}<p>Execução {{ $json.execution.id }} ({{ $json.execution.mode }}).</p>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "737f90cb-ed73-5a08-9a4c-bedc49e459e3",
+      "name": "Avisar falha",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "FraudflowGmail01",
+          "name": "Gmail FraudFlow"
+        }
+      },
+      "webhookId": "6891edcb-05ce-503a-83e4-6b004323b79e"
+    }
+  ],
+  "connections": {
+    "Quando um workflow falhar": {
+      "main": [
+        [
+          {
+            "node": "Avisar falha",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Workflow de erro dos demais: qualquer execução que falhe manda um e-mail."
+}

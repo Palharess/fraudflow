@@ -1,0 +1,307 @@
+{
+  "id": "FraudflowAvalia1",
+  "name": "03 · Avaliação diária do modelo (6h)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "id": "c9d10da9-0f70-5ede-837a-da3668ba4fef",
+      "name": "Todo dia às 6h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "f677c055-15b8-529a-86b9-c49d4360583b",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Agendado (6h da manhã), avalia o dia anterior, que já está completo.\n// Executado à mão, avalia o dia de hoje: é o que se mostra numa demonstração.\nconst hoje = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD\nconst manual = $('Executar agora').isExecuted;\nconst ontem = new Date(Date.parse(`${hoje}T12:00:00Z`) - 86400000).toISOString().slice(0, 10);\nreturn [{ json: { dia: manual ? hoje : ontem } }];\n"
+      },
+      "id": "6ec0c3ed-5abb-5d30-b2ce-273276981f1a",
+      "name": "Escolher o dia",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Metadata-Flavor",
+              "value": "Google"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "1b0cd79d-ae81-51ac-9857-339ce4ac1011",
+      "name": "Token do GCP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "notes": "Token de acesso da conta de serviço da VM, pelo servidor de metadados: sem chave guardada."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bigquery.googleapis.com/bigquery/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/queries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  query: \"CALL avaliar_dia(@dia)\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"dia\", parameterType: { type: \"DATE\" }, parameterValue: { value: $('Escolher o dia').first().json.dia } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 120000\n} }}",
+        "options": {
+          "timeout": 130000
+        }
+      },
+      "id": "cd102c61-fb91-5497-88f4-73ebe4cfbbe3",
+      "name": "Avaliar o dia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "notes": "ops.avaliar_dia: recalcula a linha do dia"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bigquery.googleapis.com/bigquery/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/queries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  query: \"SELECT * FROM gold.avaliacao_modelo_diaria WHERE dia = @dia\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"dia\", parameterType: { type: \"DATE\" }, parameterValue: { value: $('Escolher o dia').first().json.dia } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
+        "options": {
+          "timeout": 130000
+        }
+      },
+      "id": "412fd571-b30b-5d9a-93bc-625ae5d2240f",
+      "name": "Ler avaliação",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Relatório do dia, a partir da linha gravada por ops.avaliar_dia.\n\n// Resultado do BigQuery (jobs.query) → lista de objetos {coluna: valor}.\nfunction linhas(corpo) {\n  if (!corpo.jobComplete) throw new Error('a consulta ao BigQuery não terminou no tempo limite');\n  const colunas = corpo.schema.fields.map((f) => f.name);\n  return (corpo.rows ?? []).map((r) => Object.fromEntries(r.f.map((c, i) => [colunas[i], c.v])));\n}\n\nconst { dia } = $('Escolher o dia').first().json;\nconst [a] = linhas($input.first().json);\nif (!a) return [{ json: { dia, transacoes: 0 } }];\n\nconst n = (v) => Number(v ?? 0).toLocaleString('pt-BR');\nconst pct = (v) =>\n  v === null ? '-' : Number(v).toLocaleString('pt-BR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 1 });\nconst dinheiro = (v) => Number(v ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });\nconst ms = (v) => (v === null ? '-' : `${Math.round(Number(v))} ms`);\nconst s = (v) => (v === null ? '-' : `${Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`);\nconst diaBR = dia.split('-').reverse().join('/');\n\nconst linha = (rotulo, valor) => `<tr><td>${rotulo}</td><td style=\"text-align:right\"><b>${valor}</b></td></tr>`;\nconst html = `\n<p>Desempenho do modelo nas transações processadas em ${diaBR}, comparando cada\ndecisão com o rótulo real, que chega depois.</p>\n<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:sans-serif;font-size:13px\">\n  ${linha('Transações', n(a.transacoes))}\n  ${linha('Aprovadas · em revisão · bloqueadas', `${n(a.aprovadas)} · ${n(a.em_revisao)} · ${n(a.bloqueadas)}`)}\n  ${linha('Sem score (API não respondeu)', n(a.sem_score))}\n  ${linha('Fraudes reais', n(a.fraudes))}\n  ${linha('Fraudes barradas (recall)', `${n(a.fraudes_barradas)} (${pct(a.recall_alerta)})`)}\n  ${linha('Fraudes aprovadas', `${n(a.fraudes_aprovadas)} · ${dinheiro(a.valor_fraude_perdido)}`)}\n  ${linha('Precisão do alerta (revisão + bloqueio)', pct(a.precisao_alerta))}\n  ${linha('Precisão do bloqueio', pct(a.precisao_bloqueio))}\n  ${linha('Clientes legítimos bloqueados', n(a.legitimas_bloqueadas))}\n  ${linha('Valor de fraude barrado', dinheiro(a.valor_fraude_barrado))}\n  ${linha('Latência da API por lote · p50 / p95', `${ms(a.latencia_api_p50_ms)} / ${ms(a.latencia_api_p95_ms)}`)}\n  ${linha('Publicação → decisão · p50 / p95', `${s(a.atraso_p50_s)} / ${s(a.atraso_p95_s)}`)}\n</table>\n<p style=\"color:#667085;font-size:12px\">Fonte: gold.avaliacao_modelo_diaria, calculada por ops.avaliar_dia.</p>`;\n\nreturn [{\n  json: {\n    dia,\n    transacoes: Number(a.transacoes),\n    assunto: `[FraudFlow] Avaliação do modelo em ${diaBR}: recall ${pct(a.recall_alerta)}, precisão do bloqueio ${pct(a.precisao_bloqueio)}`,\n    html,\n  },\n}];\n"
+      },
+      "id": "12a53bb2-49f3-5ab0-8704-26c080b1177a",
+      "name": "Montar relatório",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e23ada8a-216e-5259-944a-d18c2d7cc568",
+              "leftValue": "={{ $json.transacoes }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1cf19c09-86d4-5856-a30e-7dc091eec7ec",
+      "name": "Houve transações?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.FRAUDFLOW_EMAIL_REMETENTE }}",
+        "toEmail": "={{ $env.FRAUDFLOW_EMAIL_DESTINO }}",
+        "subject": "={{ $json.assunto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "fac178fb-fa0a-55cc-b759-596f56c38f51",
+      "name": "Enviar relatório",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1680,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "FraudflowGmail01",
+          "name": "Gmail FraudFlow"
+        }
+      },
+      "webhookId": "1360b321-e62f-5f39-9f77-bcba9b703d4f"
+    }
+  ],
+  "connections": {
+    "Todo dia às 6h": {
+      "main": [
+        [
+          {
+            "node": "Escolher o dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Escolher o dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escolher o dia": {
+      "main": [
+        [
+          {
+            "node": "Token do GCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token do GCP": {
+      "main": [
+        [
+          {
+            "node": "Avaliar o dia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar o dia": {
+      "main": [
+        [
+          {
+            "node": "Ler avaliação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler avaliação": {
+      "main": [
+        [
+          {
+            "node": "Montar relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar relatório": {
+      "main": [
+        [
+          {
+            "node": "Houve transações?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Houve transações?": {
+      "main": [
+        [
+          {
+            "node": "Enviar relatório",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true,
+    "errorWorkflow": "FraudflowErros01"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Batch diário: junta as decisões do dia aos rótulos do holdout, grava gold.avaliacao_modelo_diaria e manda o relatório por e-mail."
+}

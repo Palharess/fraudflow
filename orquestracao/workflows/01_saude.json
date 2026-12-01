@@ -1,0 +1,425 @@
+{
+  "id": "FraudflowSaude01",
+  "name": "01 · Saúde do FraudFlow (a cada 5 min)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      },
+      "id": "840bf6fa-f869-560e-aab6-aebf35821f4b",
+      "name": "A cada 5 minutos",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6adf49cf-5ac3-5595-9ec8-cd2098bb1fcb",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Metadata-Flavor",
+              "value": "Google"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "c430bcc7-51bd-526a-a6fe-e194d3892c2e",
+      "name": "Token do GCP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "notes": "Token de acesso da conta de serviço da VM, pelo servidor de metadados: sem chave guardada."
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.FRAUDFLOW_API_URL }}/health",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "3a19bc6c-233a-514a-9665-404cc8d274fc",
+      "name": "API principal",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $env.FRAUDFLOW_API_BQ_URL }}/health",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "95f7f344-5054-5215-a73b-22f6152dbe8e",
+      "name": "API de contingência",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "url": "=https://dataflow.googleapis.com/v1b3/projects/{{ $env.FRAUDFLOW_PROJETO }}/locations/{{ $env.FRAUDFLOW_REGIAO }}/jobs?filter=ACTIVE",
+        "options": {
+          "timeout": 30000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        }
+      },
+      "id": "1886b29c-abc5-5863-986f-48d948394c79",
+      "name": "Dataflow",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bigquery.googleapis.com/bigquery/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/queries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  query: \"SELECT * FROM vw_saude_streaming\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
+        "options": {
+          "timeout": 130000,
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "43bf87d8-99ec-5a53-aed5-dd00281e369f",
+      "name": "Streaming no BigQuery",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "notes": "ops.vw_saude_streaming: últimos 5 minutos"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Uma linha por componente para o BigQuery e, se algum mudou de estado desde a\n// última verificação, o texto do aviso. Só a mudança vira e-mail: um\n// componente parado não manda um aviso a cada 5 minutos.\n\n// Resposta HTTP de um nó anterior (com resposta completa e sem erro em 4xx/5xx).\nfunction resposta(no) {\n  const r = $(no).first().json;\n  if (r.error) return { ok: false, detalhe: `sem resposta: ${r.error.message ?? r.error}` };\n  if (r.statusCode !== 200) {\n    return { ok: false, detalhe: `HTTP ${r.statusCode}: ${JSON.stringify(r.body ?? '').slice(0, 300)}` };\n  }\n  return { ok: true, corpo: r.body };\n}\n\n// Resultado do BigQuery (jobs.query) → lista de objetos {coluna: valor}.\nfunction linhas(corpo) {\n  if (!corpo.jobComplete) throw new Error('a consulta ao BigQuery não terminou no tempo limite');\n  const colunas = corpo.schema.fields.map((f) => f.name);\n  return (corpo.rows ?? []).map((r) => Object.fromEntries(r.f.map((c, i) => [colunas[i], c.v])));\n}\n\nfunction api(no) {\n  const r = resposta(no);\n  if (!r.ok) return r;\n  const { status, modelo, limiares } = r.corpo;\n  if (status !== 'ok') return { ok: false, detalhe: `status ${status}` };\n  return { ok: true, detalhe: `${modelo} · revisar ≥ ${limiares.revisar}, bloquear ≥ ${limiares.bloquear}` };\n}\n\nfunction dataflow() {\n  const r = resposta('Dataflow');\n  if (!r.ok) return r;\n  const job = (r.corpo.jobs ?? []).find((j) => j.name === 'fraudflow-stream');\n  if (!job) return { ok: false, detalhe: 'nenhum job fraudflow-stream ativo' };\n  return { ok: job.currentState === 'JOB_STATE_RUNNING', detalhe: `${job.id}: ${job.currentState}` };\n}\n\n// Sem tráfego não é falha (o gerador pode estar desligado). Falha é transação\n// gravada sem decisão ou erro na chamada à API.\nfunction pontuacao() {\n  const r = resposta('Streaming no BigQuery');\n  if (!r.ok) return r;\n  const [s] = linhas(r.corpo);\n  const semScore = Number(s.sem_score_5min);\n  const errosApi = Number(s.erros_api_5min);\n  const detalhe =\n    `${s.transacoes_5min} transações em 5 min, ${semScore} sem score, ${errosApi} erros da API` +\n    ` · latência p95 ${s.latencia_api_p95_ms ?? '-'} ms · atraso p95 ${s.atraso_p95_s ?? '-'} s`;\n  return { ok: semScore === 0 && errosApi === 0, detalhe };\n}\n\nconst verificacoes = {\n  api: api('API principal'),\n  api_contingencia: api('API de contingência'),\n  dataflow: dataflow(),\n  pontuacao: pontuacao(),\n};\n\n// O estado anterior fica nos dados estáticos do workflow, que o n8n guarda\n// entre execuções agendadas. Na primeira vez, todo componente conta como ok.\nconst anterior = $getWorkflowStaticData('global');\nconst agora = new Date().toISOString();\nconst registros = [];\nconst mudancas = [];\nfor (const [componente, { ok, detalhe }] of Object.entries(verificacoes)) {\n  if ((anterior[componente] ?? true) !== ok) mudancas.push({ componente, ok, detalhe });\n  anterior[componente] = ok;\n  registros.push({\n    insertId: `${$execution.id}-${componente}`,\n    json: { verificado_em: agora, componente, ok, detalhe, execucao_n8n: $execution.id },\n  });\n}\n\nconst esc = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst falhas = mudancas.filter((m) => !m.ok).map((m) => m.componente);\nconst assunto = falhas.length\n  ? `[FraudFlow] Falha: ${falhas.join(', ')}`\n  : `[FraudFlow] Normalizado: ${mudancas.map((m) => m.componente).join(', ')}`;\nconst html =\n  '<p>Mudança de estado na verificação de saúde:</p><ul>' +\n  mudancas.map((m) => `<li><b>${m.componente}</b>: ${m.ok ? 'ok' : 'FALHA'} · ${esc(m.detalhe)}</li>`).join('') +\n  '</ul><p>Situação de todos os componentes:</p><ul>' +\n  Object.entries(verificacoes).map(([c, v]) => `<li>${c}: ${v.ok ? 'ok' : 'FALHA'} · ${esc(v.detalhe)}</li>`).join('') +\n  '</ul>';\n\nreturn [{ json: { registros, mudancas: mudancas.length, assunto, html } }];\n"
+      },
+      "id": "654584a8-f4ef-5aa0-b078-a48315eb8c09",
+      "name": "Avaliar componentes",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bigquery.googleapis.com/bigquery/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/datasets/ops/tables/verificacoes_saude/insertAll",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { rows: $('Avaliar componentes').first().json.registros } }}",
+        "options": {
+          "timeout": 130000
+        }
+      },
+      "id": "28637f43-d945-521f-b785-aaf0f148243c",
+      "name": "Registrar verificação",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// O insertAll do BigQuery responde 200 mesmo quando recusa linhas: o motivo\n// vem em insertErrors. Aqui a recusa vira falha da execução, e o workflow de\n// erros avisa.\nconst { insertErrors } = $input.first().json;\nif (insertErrors?.length) {\n  throw new Error(`o BigQuery recusou ${insertErrors.length} linha(s): ${JSON.stringify(insertErrors).slice(0, 500)}`);\n}\nreturn $input.all();\n"
+      },
+      "id": "db753a77-62be-5d5f-8842-0acb3a2a942e",
+      "name": "Conferir gravação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "09ab78c9-8399-5499-b443-e983280fc442",
+              "leftValue": "={{ $('Avaliar componentes').first().json.mudancas }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a80c5d6c-aac8-50e4-b86f-d20b808fb5a7",
+      "name": "Algum estado mudou?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.FRAUDFLOW_EMAIL_REMETENTE }}",
+        "toEmail": "={{ $env.FRAUDFLOW_EMAIL_DESTINO }}",
+        "subject": "={{ $('Avaliar componentes').first().json.assunto }}",
+        "html": "={{ $('Avaliar componentes').first().json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "963dcc58-618d-5a3f-a373-042b75c717eb",
+      "name": "Avisar mudança",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        2400,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "FraudflowGmail01",
+          "name": "Gmail FraudFlow"
+        }
+      },
+      "webhookId": "bdd6e716-7ff2-5f7e-b366-ced824adabf6"
+    }
+  ],
+  "connections": {
+    "A cada 5 minutos": {
+      "main": [
+        [
+          {
+            "node": "Token do GCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Token do GCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token do GCP": {
+      "main": [
+        [
+          {
+            "node": "API principal",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API principal": {
+      "main": [
+        [
+          {
+            "node": "API de contingência",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "API de contingência": {
+      "main": [
+        [
+          {
+            "node": "Dataflow",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dataflow": {
+      "main": [
+        [
+          {
+            "node": "Streaming no BigQuery",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Streaming no BigQuery": {
+      "main": [
+        [
+          {
+            "node": "Avaliar componentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avaliar componentes": {
+      "main": [
+        [
+          {
+            "node": "Registrar verificação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar verificação": {
+      "main": [
+        [
+          {
+            "node": "Conferir gravação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conferir gravação": {
+      "main": [
+        [
+          {
+            "node": "Algum estado mudou?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Algum estado mudou?": {
+      "main": [
+        [
+          {
+            "node": "Avisar mudança",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true,
+    "errorWorkflow": "FraudflowErros01"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Verifica as duas APIs, o job do Dataflow e a pontuação do streaming; registra em ops.verificacoes_saude e avisa quando um componente muda de estado."
+}

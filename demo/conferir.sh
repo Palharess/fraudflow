@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Confere, de ponta a ponta, se o streaming está processando agora:
 #   gerador publicando → job do Dataflow em execução → linhas novas no BigQuery
-# se a API está pontuando (decisões e latência) e se a API principal responde.
+# Também confere se a API está pontuando (decisões e latência) e se responde.
 #
 # Uso, da raiz do repositório: bash demo/conferir.sh
 set -uo pipefail

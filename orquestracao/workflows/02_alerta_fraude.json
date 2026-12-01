@@ -1,0 +1,308 @@
+{
+  "id": "FraudflowAlerta1",
+  "name": "02 · Alerta de fraude por e-mail (a cada minuto)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "39116322-f391-5cba-b89b-ca41312b7826",
+      "name": "A cada minuto",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9f6f6c40-c02b-53e5-a639-e80183f30031",
+      "name": "Executar agora",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Metadata-Flavor",
+              "value": "Google"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "488572db-6ae3-5e6a-b7a5-512cc77bff3e",
+      "name": "Token do GCP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        300
+      ],
+      "notes": "Token de acesso da conta de serviço da VM, pelo servidor de metadados: sem chave guardada."
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bigquery.googleapis.com/bigquery/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/queries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  query: \"SELECT * FROM alertas_pendentes(@janela_minutos) ORDER BY fraud_score DESC LIMIT 50\",\n  useLegacySql: false,\n  location: $env.FRAUDFLOW_REGIAO,\n  defaultDataset: { projectId: $env.FRAUDFLOW_PROJETO, datasetId: \"ops\" },\n  parameterMode: \"NAMED\",\n  queryParameters: [{ name: \"janela_minutos\", parameterType: { type: \"INT64\" }, parameterValue: { value: \"60\" } }],\n  formatOptions: { useInt64Timestamp: true },\n  timeoutMs: 30000\n} }}",
+        "options": {
+          "timeout": 130000
+        }
+      },
+      "id": "eec90207-882e-5421-9c15-63d23ba50870",
+      "name": "Buscar alertas pendentes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "notes": "ops.alertas_pendentes(60): barradas na última hora e ainda não avisadas"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Monta um e-mail só com todas as transações barradas desde a última execução\n// e as linhas que registram o envio em ops.alertas_enviados.\n\n// Resultado do BigQuery (jobs.query) → lista de objetos {coluna: valor}.\nfunction linhas(corpo) {\n  if (!corpo.jobComplete) throw new Error('a consulta ao BigQuery não terminou no tempo limite');\n  const colunas = corpo.schema.fields.map((f) => f.name);\n  return (corpo.rows ?? []).map((r) => Object.fromEntries(r.f.map((c, i) => [colunas[i], c.v])));\n}\n\nconst esc = (t) => String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\n// TIMESTAMP chega em microssegundos (formatOptions.useInt64Timestamp).\nconst data = (micros, fuso) =>\n  new Date(Number(micros) / 1000).toLocaleString('pt-BR', { timeZone: fuso, dateStyle: 'short', timeStyle: 'medium' });\nconst dinheiro = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'USD' });\nconst COR = { BLOQUEAR: '#b42318', REVISAR: '#b54708' };\n\nconst alertas = linhas($input.first().json);\nif (alertas.length === 0) return [{ json: { total: 0 } }];\n\nconst bloqueadas = alertas.filter((a) => a.decisao === 'BLOQUEAR').length;\nconst emRevisao = alertas.length - bloqueadas;\nconst partes = [];\nif (bloqueadas) partes.push(`${bloqueadas} bloqueada${bloqueadas > 1 ? 's' : ''}`);\nif (emRevisao) partes.push(`${emRevisao} em revisão`);\nconst assunto = `[FraudFlow] Alerta de fraude: ${partes.join(' e ')}`;\n\nconst linhasTabela = alertas.map((a) => `\n  <tr>\n    <td style=\"color:${COR[a.decisao]};font-weight:bold\">${a.decisao}</td>\n    <td>${Number(a.fraud_score).toLocaleString('pt-BR', { minimumFractionDigits: 4 })}</td>\n    <td>${dinheiro(a.amount)}</td>\n    <td>${esc(a.category)}</td>\n    <td>${esc(a.merchant_name)}</td>\n    <td>${esc(a.customer_state)}</td>\n    <td>•••• ${esc(a.cartao_final)}</td>\n    <td>${data(a.transaction_ts, 'UTC')}</td>\n    <td>${data(a.processed_at, 'America/Sao_Paulo')}</td>\n  </tr>`).join('');\n\nconst html = `\n<p>O modelo barrou ${alertas.length} transaç${alertas.length > 1 ? 'ões' : 'ão'} desde o último aviso.\nBLOQUEAR: o score passou do limiar de bloqueio. REVISAR: precisa de análise humana.</p>\n<table border=\"1\" cellpadding=\"6\" cellspacing=\"0\" style=\"border-collapse:collapse;font-family:sans-serif;font-size:13px\">\n  <tr style=\"background:#f2f4f7\">\n    <th>Decisão</th><th>Score</th><th>Valor</th><th>Categoria</th><th>Comerciante</th>\n    <th>UF</th><th>Cartão</th><th>Transação (dataset)</th><th>Decidida em (Brasília)</th>\n  </tr>${linhasTabela}\n</table>\n<p style=\"color:#667085;font-size:12px\">Ordenadas pelo score. Fonte: ops.alertas_pendentes, no BigQuery.</p>`;\n\nconst agora = new Date().toISOString();\nconst registros = alertas.map((a) => ({\n  insertId: a.transaction_id,\n  json: {\n    transaction_id: a.transaction_id,\n    decisao: a.decisao,\n    fraud_score: Number(a.fraud_score),\n    enviado_em: agora,\n    execucao_n8n: $execution.id,\n  },\n}));\n\nreturn [{ json: { total: alertas.length, assunto, html, registros } }];\n"
+      },
+      "id": "38956b2b-2bae-5038-ab9f-0467495b8ca2",
+      "name": "Montar e-mail",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "0ea6f982-2634-5a01-84dd-e7e54968c649",
+              "leftValue": "={{ $json.total }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e697dac9-36a4-5246-a570-4ae66dce7c88",
+      "name": "Há alertas novos?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $env.FRAUDFLOW_EMAIL_REMETENTE }}",
+        "toEmail": "={{ $env.FRAUDFLOW_EMAIL_DESTINO }}",
+        "subject": "={{ $json.assunto }}",
+        "html": "={{ $json.html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "29de3fa8-f8b9-5cfd-866a-47ddfe3f319f",
+      "name": "Enviar alerta",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1200,
+        300
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "FraudflowGmail01",
+          "name": "Gmail FraudFlow"
+        }
+      },
+      "webhookId": "8fa86354-79f6-5b09-9441-90eccbfa42af"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://bigquery.googleapis.com/bigquery/v2/projects/{{ $env.FRAUDFLOW_PROJETO }}/datasets/ops/tables/alertas_enviados/insertAll",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Token do GCP').first().json.access_token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { rows: $('Montar e-mail').first().json.registros } }}",
+        "options": {
+          "timeout": 130000
+        }
+      },
+      "id": "d84df999-3aa6-5372-b334-017b30e86124",
+      "name": "Registrar envio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// O insertAll do BigQuery responde 200 mesmo quando recusa linhas: o motivo\n// vem em insertErrors. Aqui a recusa vira falha da execução, e o workflow de\n// erros avisa.\nconst { insertErrors } = $input.first().json;\nif (insertErrors?.length) {\n  throw new Error(`o BigQuery recusou ${insertErrors.length} linha(s): ${JSON.stringify(insertErrors).slice(0, 500)}`);\n}\nreturn $input.all();\n"
+      },
+      "id": "0a824044-ef27-5486-a428-568bc69b4035",
+      "name": "Conferir gravação",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ],
+      "notes": "Registra depois de enviar: se o e-mail falhar, o alerta continua pendente e sai no minuto seguinte."
+    }
+  ],
+  "connections": {
+    "A cada minuto": {
+      "main": [
+        [
+          {
+            "node": "Token do GCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Executar agora": {
+      "main": [
+        [
+          {
+            "node": "Token do GCP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token do GCP": {
+      "main": [
+        [
+          {
+            "node": "Buscar alertas pendentes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar alertas pendentes": {
+      "main": [
+        [
+          {
+            "node": "Montar e-mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar e-mail": {
+      "main": [
+        [
+          {
+            "node": "Há alertas novos?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Há alertas novos?": {
+      "main": [
+        [
+          {
+            "node": "Enviar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar alerta": {
+      "main": [
+        [
+          {
+            "node": "Registrar envio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar envio": {
+      "main": [
+        [
+          {
+            "node": "Conferir gravação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveManualExecutions": true,
+    "errorWorkflow": "FraudflowErros01"
+  },
+  "active": false,
+  "pinData": {},
+  "tags": [],
+  "description": "Busca as transações barradas (REVISAR e BLOQUEAR) ainda não avisadas, manda um e-mail com todas e registra o envio em ops.alertas_enviados."
+}
