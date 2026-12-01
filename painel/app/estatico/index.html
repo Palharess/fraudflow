@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FraudFlow · tempo real</title>
+  <link rel="stylesheet" href="/estatico/painel.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>FraudFlow</h1>
+        <p class="subtitulo">Transações pontuadas em tempo real</p>
+      </div>
+    </div>
+    <div class="controles">
+      <span class="estado" id="estado"><span class="ponto"></span><span id="estado-texto">conectando…</span></span>
+      <label class="campo">
+        Janela
+        <select id="janela">
+          <option value="15">15 min</option>
+          <option value="30" selected>30 min</option>
+          <option value="60">1 hora</option>
+          <option value="180">3 horas</option>
+        </select>
+      </label>
+      <button class="botao secundario" id="pausar" type="button">Pausar</button>
+    </div>
+  </header>
+
+  <div class="aviso" id="aviso" hidden></div>
+
+  <main>
+    <section class="cartao demo" aria-labelledby="demo-titulo">
+      <div class="demo-cabecalho">
+        <div>
+          <h2 id="demo-titulo">Enviar uma fraude pelo pipeline</h2>
+          <p class="texto-apoio">Sorteia uma fraude confirmada do conjunto de teste e a publica de novo no Pub/Sub,
+            com um id novo. Acompanhe cada etapa até o e-mail de alerta.</p>
+        </div>
+        <button class="botao perigo" id="enviar" type="button">Enviar fraude</button>
+      </div>
+      <div class="trilha" id="trilha" hidden>
+        <p class="trilha-resumo" id="trilha-resumo"></p>
+        <ol class="etapas" id="etapas"></ol>
+      </div>
+    </section>
+
+    <section class="kpis" id="kpis" aria-label="Indicadores da janela"></section>
+
+    <section class="cartao" aria-labelledby="grafico-titulo">
+      <div class="cartao-cabecalho">
+        <h2 id="grafico-titulo">Decisões por minuto</h2>
+        <ul class="legenda">
+          <li><span class="cor aprovar"></span>Aprovadas</li>
+          <li><span class="cor revisar"></span>Em revisão</li>
+          <li><span class="cor bloquear"></span>Bloqueadas</li>
+          <li><span class="cor sem-score"></span>Sem score</li>
+        </ul>
+      </div>
+      <div class="grafico" id="grafico-volume"></div>
+      <h3 class="grafico-titulo-menor">Barradas por minuto <span class="texto-apoio">(escala própria)</span></h3>
+      <div class="grafico menor" id="grafico-barradas"></div>
+      <div class="dica" id="dica" role="tooltip" hidden></div>
+    </section>
+
+    <section class="cartao" aria-labelledby="tabela-titulo">
+      <div class="cartao-cabecalho">
+        <h2 id="tabela-titulo">Últimas transações</h2>
+        <div class="filtros" id="filtros" role="group" aria-label="Filtrar por decisão">
+          <button type="button" data-filtro="todas" class="ativo">Todas</button>
+          <button type="button" data-filtro="barradas">Barradas</button>
+          <button type="button" data-filtro="BLOQUEAR">Bloqueadas</button>
+        </div>
+      </div>
+      <div class="tabela-rolagem">
+        <table>
+          <thead>
+            <tr>
+              <th>Hora</th><th>Decisão</th><th class="num">Score</th><th class="num">Valor</th>
+              <th>Categoria</th><th>Comerciante</th><th>UF</th><th>Cartão</th>
+              <th class="num">API</th><th class="num">Atraso</th>
+            </tr>
+          </thead>
+          <tbody id="linhas"></tbody>
+        </table>
+      </div>
+      <p class="vazio" id="vazio" hidden>Nenhuma transação nesta janela. O gerador e o Dataflow estão ligados?</p>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    Fonte: <code>gold.vw_stream_decisoes</code> e <code>gold.vw_stream_por_minuto</code> no BigQuery ·
+    atualiza a cada 5 s · horários de Brasília
+  </footer>
+
+  <script src="/estatico/painel.js"></script>
+</body>
+</html>

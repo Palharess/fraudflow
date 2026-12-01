@@ -20,10 +20,11 @@ substitua pelo id do projeto antes de executar.
 | 51 | [ops/51_gold_stream.sql](ops/51_gold_stream.sql) | Decisões do tempo real, alertas e indicadores por minuto | Gold |
 | 52 | [ops/52_ops_rotinas.sql](ops/52_ops_rotinas.sql) | View de saúde, função de alertas pendentes e procedimento da avaliação diária | Ops |
 | 53 | [ops/53_permissoes_n8n.sql](ops/53_permissoes_n8n.sql) | O que a conta do n8n pode ler e gravar | — |
+| 54 | [ops/54_permissoes_painel.sql](ops/54_permissoes_painel.sql) | O que a conta do painel pode ler | — |
 
 Os scripts 40 e 41 são executados por `infra/setup_streaming.sh`, que troca o
 `${PROJECT_ID}` sozinho.
-Os scripts 50 a 53 são executados por `infra/setup_n8n.sh`.
+Os scripts 50 a 53 são executados por `infra/setup_n8n.sh`, e o 54 por `painel/deploy.sh`.
 
 ## A ingestão bruta não tem SQL
 
