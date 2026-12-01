@@ -16,7 +16,7 @@ substitua pelo id do projeto antes de executar.
 | 40 | [stream/40_tabelas_stream.sql](stream/40_tabelas_stream.sql) | Tabelas que o Dataflow grava: válidos e erros | Silver (stream) |
 | 41 | [stream/41_vw_transactions_unified.sql](stream/41_vw_transactions_unified.sql) | Visão única do histórico e do tempo real | Gold |
 | 42 | [stream/42_consultas_demo.sql](stream/42_consultas_demo.sql) | Consultas da demonstração do streaming | — |
-| 50 | [ops/50_ops_tabelas.sql](ops/50_ops_tabelas.sql) | Dataset `ops`, registros do n8n, avaliação diária e o holdout como tabela externa | Ops / Gold |
+| 50 | [ops/50_ops_tabelas.sql](ops/50_ops_tabelas.sql) | Dataset `ops`, registros do n8n, avaliação diária e os rótulos do holdout | Ops / Gold |
 | 51 | [ops/51_gold_stream.sql](ops/51_gold_stream.sql) | Decisões do tempo real, alertas e indicadores por minuto | Gold |
 | 52 | [ops/52_ops_rotinas.sql](ops/52_ops_rotinas.sql) | View de saúde, função de alertas pendentes e procedimento da avaliação diária | Ops |
 | 53 | [ops/53_permissoes_n8n.sql](ops/53_permissoes_n8n.sql) | O que a conta do n8n pode ler e gravar | — |

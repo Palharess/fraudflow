@@ -62,10 +62,10 @@ BEGIN
   WITH decididas AS (
     SELECT
       s.*,
-      SAFE_CAST(h.is_fraud AS INT64) AS is_fraud
+      r.is_fraud
     FROM `${PROJECT_ID}.gold.vw_stream_decisoes` AS s
-    LEFT JOIN `${PROJECT_ID}.bronze.holdout_ext` AS h
-      ON h.trans_num = s.transaction_id
+    LEFT JOIN `${PROJECT_ID}.bronze.rotulos_holdout` AS r
+      USING (transaction_id)
     WHERE DATE(s.processed_at, 'America/Sao_Paulo') = data_avaliada
   )
   -- Mesma ordem das colunas da tabela de destino.

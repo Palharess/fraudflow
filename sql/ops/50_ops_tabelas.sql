@@ -10,11 +10,12 @@
 --                                   duas vezes
 --   gold.avaliacao_modelo_diaria  · o desempenho do modelo em produção, por dia
 --
--- bronze.holdout_ext é o fraudTest lido no lugar, no Cloud Storage. Ele é a
--- fonte dos rótulos que, na vida real, chegam dias depois da transação, com a
--- contestação da compra. A regra do holdout continua valendo: o fraudTest não
--- é carregado no BigQuery nem entra no treino. A tabela externa só é lida pela
--- avaliação diária, depois que o modelo já decidiu.
+-- bronze.rotulos_holdout guarda só o rótulo de cada transação do fraudTest:
+-- o que, na vida real, chega dias depois da transação, com a contestação da
+-- compra. A regra do holdout continua valendo: as transações do fraudTest não
+-- entram na Bronze nem no treino. Só o par (transaction_id, is_fraud) é
+-- carregado, e só a avaliação diária o lê, depois que o modelo já decidiu. A
+-- carga é feita por infra/setup_n8n.sh.
 -- ===========================================================================
 
 CREATE SCHEMA IF NOT EXISTS `${PROJECT_ID}.ops`
@@ -72,18 +73,8 @@ CREATE TABLE IF NOT EXISTS `${PROJECT_ID}.gold.avaliacao_modelo_diaria` (
 )
 OPTIONS (description = 'Desempenho diário do modelo em produção, medido com os rótulos que chegam depois');
 
--- Mesmo layout do fraudTrain na Bronze: as 23 colunas do CSV, todas STRING.
-CREATE OR REPLACE EXTERNAL TABLE `${PROJECT_ID}.bronze.holdout_ext` (
-  row_id STRING, trans_date_trans_time STRING, cc_num STRING, merchant STRING,
-  category STRING, amt STRING, first STRING, last STRING, gender STRING,
-  street STRING, city STRING, state STRING, zip STRING, lat STRING, long STRING,
-  city_pop STRING, job STRING, dob STRING, trans_num STRING, unix_time STRING,
-  merch_lat STRING, merch_long STRING, is_fraud STRING
+CREATE TABLE IF NOT EXISTS `${PROJECT_ID}.bronze.rotulos_holdout` (
+  transaction_id STRING NOT NULL OPTIONS (description = 'trans_num do fraudTest'),
+  is_fraud       INT64  NOT NULL
 )
-OPTIONS (
-  format                = 'CSV',
-  uris                  = ['gs://${BUCKET}/holdout/fraudTest.csv'],
-  skip_leading_rows     = 1,
-  allow_quoted_newlines = TRUE,
-  description           = 'fraudTest no Cloud Storage, sem carga: rótulos para a avaliação diária'
-);
+OPTIONS (description = 'Rótulos do fraudTest, que chegam depois da decisão: só para a avaliação diária');

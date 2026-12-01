@@ -12,7 +12,7 @@ GRANT `roles/bigquery.dataViewer` ON SCHEMA `${PROJECT_ID}.silver`
 GRANT `roles/bigquery.dataViewer` ON SCHEMA `${PROJECT_ID}.gold`
   TO "serviceAccount:${CONTA_N8N}";
 
-GRANT `roles/bigquery.dataViewer` ON TABLE `${PROJECT_ID}.bronze.holdout_ext`
+GRANT `roles/bigquery.dataViewer` ON TABLE `${PROJECT_ID}.bronze.rotulos_holdout`
   TO "serviceAccount:${CONTA_N8N}";
 
 GRANT `roles/bigquery.dataEditor` ON SCHEMA `${PROJECT_ID}.ops`

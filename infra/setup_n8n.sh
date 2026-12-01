@@ -37,9 +37,6 @@ for papel in roles/bigquery.jobUser roles/dataflow.viewer; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" \
     --member="serviceAccount:${CONTA}" --role="$papel" --condition=None --quiet >/dev/null
 done
-# A tabela externa bronze.holdout_ext lê o fraudTest no bucket.
-gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" \
-  --member="serviceAccount:${CONTA}" --role=roles/storage.objectViewer --quiet >/dev/null
 
 echo "== BigQuery"
 for arquivo in sql/ops/50_ops_tabelas.sql sql/ops/51_gold_stream.sql sql/ops/52_ops_rotinas.sql \
@@ -49,6 +46,32 @@ for arquivo in sql/ops/50_ops_tabelas.sql sql/ops/51_gold_stream.sql sql/ops/52_
     bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet ||
     { echo "  ERRO em $arquivo (mensagem do bq acima)"; exit 1; }
 done
+
+echo "== Rótulos do holdout"
+# Só o par (trans_num, is_fraud) do fraudTest, lido aqui no Cloud Shell e
+# carregado de uma vez em bronze.rotulos_holdout. Pula se já estiver completo.
+ROTULOS_ESPERADOS=555719
+contar_rotulos() {
+  bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet --format=csv \
+    "SELECT COUNT(*) FROM \`${PROJECT_ID}.bronze.rotulos_holdout\`" | tail -1
+}
+if [[ "$(contar_rotulos)" == "$ROTULOS_ESPERADOS" ]]; then
+  echo "  já carregados"
+else
+  ROTULOS=$(mktemp)
+  gcloud storage cat "gs://${BUCKET}/holdout/fraudTest.csv" | python3 -c '
+import csv, sys
+saida = csv.writer(sys.stdout)
+for linha in csv.DictReader(sys.stdin):
+    saida.writerow((linha["trans_num"], linha["is_fraud"]))' > "$ROTULOS"
+  # Esvazia e carrega, em vez de --replace: mantém o esquema e o NOT NULL.
+  bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet \
+    "TRUNCATE TABLE \`${PROJECT_ID}.bronze.rotulos_holdout\`"
+  bq --project_id="$PROJECT_ID" --location="$REGION" load --source_format=CSV \
+    "${PROJECT_ID}:bronze.rotulos_holdout" "$ROTULOS"
+  rm -f "$ROTULOS"
+  echo "  carregados: $(contar_rotulos) de $ROTULOS_ESPERADOS"
+fi
 
 echo "== Firewall"
 # 35.235.240.0/20 é a faixa de onde o IAP abre os túneis. Nenhuma outra porta
