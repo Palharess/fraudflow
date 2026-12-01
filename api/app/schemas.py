@@ -1,6 +1,6 @@
 """Contrato da API: o que entra e o que sai."""
 from datetime import date, datetime, timezone
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -36,9 +36,37 @@ class Transacao(BaseModel):
         return self
 
 
+Decisao = Literal["APROVAR", "REVISAR", "BLOQUEAR"]
+
+
 class Pontuacao(BaseModel):
     transaction_id: Optional[str]
     fraud_score: float = Field(description="Score do modelo entre 0 e 1. Não é probabilidade calibrada.")
+    decisao: Decisao = Field(description="Faixa do score, pelos limiares de /health.")
+    modelo: str
+    backend: str
+    latencia_ms: float
+
+
+class PedidoLote(BaseModel):
+    """Várias transações numa requisição só, como o pipeline de streaming envia.
+
+    Cada transação é validada separadamente: uma inválida volta com o motivo em
+    `erro`, sem derrubar as outras.
+    """
+
+    transacoes: list[dict[str, Any]] = Field(min_length=1, max_length=500)
+
+
+class ResultadoLote(BaseModel):
+    transaction_id: Optional[str]
+    fraud_score: Optional[float] = None
+    decisao: Optional[Decisao] = None
+    erro: Optional[str] = Field(None, description="Por que esta transação não foi pontuada.")
+
+
+class RespostaLote(BaseModel):
+    resultados: list[ResultadoLote] = Field(description="Na mesma ordem das transações enviadas.")
     modelo: str
     backend: str
     latencia_ms: float

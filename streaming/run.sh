@@ -14,11 +14,14 @@ PROJECT_ID="${PROJECT_ID:-fraudflow-pdm-gps}"
 REGION="${REGION:-us-central1}"
 BUCKET="${BUCKET:-gs://fraudflow-pdm-gps-data}"
 MAQUINA="${MAQUINA:-n1-standard-2}"
+# A API que o pipeline chama para pontuar cada lote de transações.
+API_URL="${API_URL:-https://fraudflow-api-189235868606.us-central1.run.app}"
 
 COMUNS=(
   --subscription="projects/${PROJECT_ID}/subscriptions/transactions-dataflow"
   --tabela="${PROJECT_ID}:silver.transactions_stream"
   --tabela_erros="${PROJECT_ID}:silver.transactions_stream_errors"
+  --api_url="$API_URL"
   --project="$PROJECT_ID"
 )
 

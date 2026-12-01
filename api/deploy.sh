@@ -8,10 +8,16 @@
 # publica uma imagem já construída no Cloud Shell, como a que passou no teste
 # de paridade:
 #   IMAGEM_LOCAL=fraudflow-api:local bash deploy.sh local
+#
+# Os limiares da decisão (APROVAR / REVISAR / BLOQUEAR) são obrigatórios. Saem
+# do sql/ml/34_limiares_decisao.sql:
+#   LIMIAR_REVISAR=0.xx LIMIAR_BLOQUEAR=0.yy bash deploy.sh local
 set -euo pipefail
 cd "$(dirname "$0")"
 
 BACKEND="${1:-local}"
+: "${LIMIAR_REVISAR:?defina LIMIAR_REVISAR (resultado do sql/ml/34_limiares_decisao.sql)}"
+: "${LIMIAR_BLOQUEAR:?defina LIMIAR_BLOQUEAR (resultado do sql/ml/34_limiares_decisao.sql)}"
 PROJECT_ID="${PROJECT_ID:-fraudflow-pdm-gps}"
 REGION="${REGION:-us-central1}"
 REPOSITORIO="fraudflow"
@@ -75,7 +81,7 @@ gcloud run deploy "$SERVICO" \
   --project="$PROJECT_ID" --region="$REGION" \
   --image="$IMAGEM" \
   --service-account="$CONTA" \
-  --set-env-vars="BACKEND=${BACKEND},PROJECT_ID=${PROJECT_ID}" \
+  --set-env-vars="BACKEND=${BACKEND},PROJECT_ID=${PROJECT_ID},LIMIAR_REVISAR=${LIMIAR_REVISAR},LIMIAR_BLOQUEAR=${LIMIAR_BLOQUEAR}" \
   --memory="$MEMORIA" --cpu=1 --cpu-boost \
   --concurrency=8 --min-instances=0 --max-instances=2 \
   --allow-unauthenticated

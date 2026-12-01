@@ -105,7 +105,7 @@ def _publicado_em(texto):
         return None
 
 
-def _timestamp(valor):
+def timestamp_bq(valor):
     return valor.strftime("%Y-%m-%d %H:%M:%S.%f+00:00") if valor else None
 
 
@@ -113,10 +113,10 @@ def para_bigquery(linha, processed_at, message_id):
     """Linha da silver.transactions_stream no formato de inserção do BigQuery."""
     return {
         **linha,
-        "transaction_ts":    _timestamp(linha["transaction_ts"]),
+        "transaction_ts":    timestamp_bq(linha["transaction_ts"]),
         "customer_dob":      linha["customer_dob"].isoformat(),
-        "published_at":      _timestamp(linha["published_at"]),
-        "processed_at":      _timestamp(processed_at),
+        "published_at":      timestamp_bq(linha["published_at"]),
+        "processed_at":      timestamp_bq(processed_at),
         "pubsub_message_id": message_id,
     }
 
@@ -133,7 +133,7 @@ def erro_para_bigquery(motivo, bruto, processed_at, message_id, transaction_id=N
     except (ValueError, AttributeError):
         pass
     return {
-        "processed_at":      _timestamp(processed_at),
+        "processed_at":      timestamp_bq(processed_at),
         "error_reason":      motivo,
         "transaction_id":    str(transaction_id) if transaction_id is not None else None,
         "raw_payload":       texto[:10_000],

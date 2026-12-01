@@ -13,6 +13,9 @@
 -- transaction_id. A tabela física continua com as repetições, que ficam
 -- visíveis para auditoria.
 --
+-- O score da API (fraud_score, decisao, modelo) só existe no stream: o
+-- histórico foi usado para treinar o modelo, não passa pela API.
+--
 -- O rótulo is_fraud só existe no batch. No stream ele é nulo: na vida real, o
 -- rótulo chega dias depois, com a contestação da compra.
 -- ===========================================================================
@@ -36,6 +39,9 @@ SELECT
   merchant_lat,
   merchant_long,
   is_fraud,
+  CAST(NULL AS FLOAT64) AS fraud_score,
+  CAST(NULL AS STRING)  AS decisao,
+  CAST(NULL AS STRING)  AS modelo,
   ingestion_timestamp   AS arrived_at
 FROM `${PROJECT_ID}.silver.transactions`
 
@@ -58,6 +64,9 @@ SELECT
   merchant_lat,
   merchant_long,
   CAST(NULL AS INT64)   AS is_fraud,
+  fraud_score,
+  decisao,
+  modelo,
   processed_at          AS arrived_at
 FROM `${PROJECT_ID}.silver.transactions_stream`
 WHERE TRUE
