@@ -1,7 +1,8 @@
 # API de pontuação
 
 FastAPI no Cloud Run. Recebe os nove campos de uma transação e devolve o
-`fraud_score` do modelo `fraud_boosted`. O mesmo código roda com dois backends:
+`fraud_score` do modelo `fraud_boosted` e a decisão (APROVAR, REVISAR ou
+BLOQUEAR). O mesmo código roda com dois backends:
 
 | Serviço | Backend | Como pontua | Papel |
 |---|---|---|---|
@@ -10,9 +11,15 @@ FastAPI no Cloud Run. Recebe os nove campos de uma transação e devolve o
 
 | Rota | O que faz |
 |---|---|
-| `GET /health` | Responde depois que o modelo carregou; informa backend e versão |
-| `POST /v1/score` | Recebe os nove campos e devolve o `fraud_score` (422 se a entrada for inválida) |
+| `GET /health` | Responde depois que o modelo carregou; informa backend, versão e limiares |
+| `POST /v1/score` | Recebe os nove campos e devolve o `fraud_score` e a `decisao` (422 se a entrada for inválida) |
+| `POST /v1/score/lote` | Até 500 transações numa chamada (é a rota que o Dataflow usa). Cada item volta com score e decisão ou com o `erro` que o invalidou, sem derrubar os outros |
 | `GET /docs` | Contrato interativo, gerado pelo FastAPI |
+
+A decisão vem dos limiares `LIMIAR_REVISAR` e `LIMIAR_BLOQUEAR`, obrigatórios no
+deploy e calculados por [`sql/ml/34_limiares_decisao.sql`](../sql/ml/34_limiares_decisao.sql)
+(hoje 0,725 e 0,9919): abaixo do primeiro, APROVAR; a partir do segundo,
+BLOQUEAR; entre os dois, REVISAR.
 
 A entrada segue as regras da Silver: valor positivo, coordenadas válidas, uma
 das 14 categorias conhecidas e nascimento anterior à compra. Horário sem fuso
@@ -24,6 +31,7 @@ das 14 categorias conhecidas e nascimento anterior à compra. Horário sem fuso
 app/main.py            rotas e escolha do backend (variável BACKEND)
 app/schemas.py         contrato de entrada e saída
 app/modelo.py          ModeloLocal e ModeloBigQuery
+app/politica.py        faixas da decisão a partir dos limiares
 Dockerfile             imagem principal (Python 3.11, TensorFlow, modelo)
 requirements.txt       dependências da imagem principal, com as versões fixadas
 Dockerfile.bigquery    imagem de contingência
@@ -54,6 +62,7 @@ inferência de 2,4 ms por transação.
 ## 2. Publicação
 
 ```bash
+export LIMIAR_REVISAR=0.725 LIMIAR_BLOQUEAR=0.9919
 IMAGEM_LOCAL=fraudflow-api:local bash deploy.sh local   # publica a imagem testada acima
 bash deploy.sh bigquery                                 # contingência, build no Cloud Build
 ```
