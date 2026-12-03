@@ -1,6 +1,8 @@
 {
   "id": "FraudflowAvalia1",
   "name": "03 · Avaliação diária do modelo (6h)",
+  "description": "Batch diário: junta as decisões do dia aos rótulos do holdout, grava gold.avaliacao_modelo_diaria e manda o relatório por e-mail.",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -300,8 +302,8 @@
     "saveManualExecutions": true,
     "errorWorkflow": "FraudflowErros01"
   },
-  "active": false,
+  "meta": null,
+  "nodeGroups": [],
   "pinData": {},
-  "tags": [],
-  "description": "Batch diário: junta as decisões do dia aos rótulos do holdout, grava gold.avaliacao_modelo_diaria e manda o relatório por e-mail."
+  "tags": []
 }

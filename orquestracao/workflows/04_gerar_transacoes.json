@@ -1,6 +1,8 @@
 {
   "id": "FraudflowGerador",
   "name": "04 · Gerar transações (dias úteis às 9h)",
+  "description": "Dispara o Cloud Run Job fraudflow-gerador, que publica transações no Pub/Sub pelo tempo e no ritmo escolhidos e continua de onde a execução anterior parou.",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -260,8 +262,8 @@
     "saveManualExecutions": true,
     "errorWorkflow": "FraudflowErros01"
   },
-  "active": false,
+  "meta": null,
+  "nodeGroups": [],
   "pinData": {},
-  "tags": [],
-  "description": "Dispara o Cloud Run Job fraudflow-gerador, que publica transações no Pub/Sub pelo tempo e no ritmo escolhidos e continua de onde a execução anterior parou."
+  "tags": []
 }

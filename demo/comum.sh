@@ -2,6 +2,7 @@
 
 PROJECT_ID="${PROJECT_ID:-fraudflow-pdm-gps}"
 REGION="${REGION:-us-central1}"
+ZONE="${ZONE:-us-central1-a}"
 
 # Id do job fraudflow-stream ativo (em execução, drenando ou cancelando), ou vazio.
 job_ativo() {

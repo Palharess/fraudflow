@@ -1,6 +1,8 @@
 {
   "id": "FraudflowAlerta1",
   "name": "02 · Alerta de fraude por e-mail (a cada minuto)",
+  "description": "Busca as transações barradas (REVISAR e BLOQUEAR) ainda não avisadas, manda um e-mail com todas e registra o envio em ops.alertas_enviados.",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -301,8 +303,8 @@
     "saveManualExecutions": true,
     "errorWorkflow": "FraudflowErros01"
   },
-  "active": false,
+  "meta": null,
+  "nodeGroups": [],
   "pinData": {},
-  "tags": [],
-  "description": "Busca as transações barradas (REVISAR e BLOQUEAR) ainda não avisadas, manda um e-mail com todas e registra o envio em ops.alertas_enviados."
+  "tags": []
 }

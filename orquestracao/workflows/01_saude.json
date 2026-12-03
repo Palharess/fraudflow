@@ -1,6 +1,8 @@
 {
   "id": "FraudflowSaude01",
   "name": "01 · Saúde do FraudFlow (a cada 5 min)",
+  "description": "Verifica as duas APIs, o job do Dataflow e a pontuação do streaming; registra em ops.verificacoes_saude e avisa quando um componente muda de estado.",
+  "active": true,
   "nodes": [
     {
       "parameters": {
@@ -418,8 +420,8 @@
     "saveManualExecutions": true,
     "errorWorkflow": "FraudflowErros01"
   },
-  "active": false,
+  "meta": null,
+  "nodeGroups": [],
   "pinData": {},
-  "tags": [],
-  "description": "Verifica as duas APIs, o job do Dataflow e a pontuação do streaming; registra em ops.verificacoes_saude e avisa quando um componente muda de estado."
+  "tags": []
 }

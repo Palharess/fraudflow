@@ -1,6 +1,8 @@
 {
   "id": "FraudflowErros01",
   "name": "00 · Avisar falhas de workflow",
+  "description": "Workflow de erro dos demais: uma execução que falha manda um e-mail; o mesmo erro repetido só é avisado de novo depois de 30 minutos.",
+  "active": true,
   "nodes": [
     {
       "parameters": {},
@@ -82,8 +84,8 @@
     "timezone": "America/Sao_Paulo",
     "saveManualExecutions": true
   },
-  "active": false,
+  "meta": null,
+  "nodeGroups": [],
   "pinData": {},
-  "tags": [],
-  "description": "Workflow de erro dos demais: uma execução que falha manda um e-mail; o mesmo erro repetido só é avisado de novo depois de 30 minutos."
+  "tags": []
 }

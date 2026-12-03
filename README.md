@@ -35,7 +35,7 @@ Machado de Freitas · Pedro Alano Vieira da Silva Potela
 | Código do pipeline, da API e do container | [`streaming/`](streaming/), [`api/`](api/README.md), [`producer/`](producer/) (gerador como Cloud Run Job) |
 | SQL da Medallion e consultas finais | [`sql/`](sql/README.md): `bronze/`, `silver/`, `gold/`, `ml/` (incluindo os limiares da decisão), `stream/` e `ops/` |
 | Diagrama da arquitetura | [`docs/arquitetura.png`](docs/arquitetura.png), abaixo |
-| Slides em PDF | entregues à parte, junto com o link deste repositório |
+| Slides em PDF | [`docs/slides/FraudFlow_TrabalhoFinal.pdf`](docs/slides/FraudFlow_TrabalhoFinal.pdf) (e o [`.pptx`](docs/slides/FraudFlow_TrabalhoFinal_slides.pptx) editável, com o roteiro de fala nas notas) |
 
 ---
 
@@ -611,6 +611,6 @@ api/           API FastAPI: código, Dockerfiles, deploy no Cloud Run e testes d
 orquestracao/  n8n: workflows exportados, script de boot da VM, importar/exportar/executar (Final)
 painel/        painel web em tempo real com o botão de enviar fraude (Final)
 infra/         preparar o streaming e o n8n, e desligar o que cobra
-docs/          diagrama da arquitetura (imagem e o script que a gera) e evidências dos testes
+docs/          diagrama da arquitetura (imagem e o script que a gera), evidências dos testes e os slides
 demo/          roteiro da apresentação ao vivo e scripts de preparação e conferência
 ```

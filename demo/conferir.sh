@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # Confere, de ponta a ponta, se o streaming está processando agora:
-#   gerador publicando → job do Dataflow em execução → linhas novas no BigQuery
-# Também confere se a API está pontuando (decisões e latência) e se responde.
+#   gerador (Cloud Run Job) publicando → job do Dataflow em execução →
+#   linhas novas no BigQuery, pontuadas pela API → n8n ligado.
 #
 # Uso, da raiz do repositório: bash demo/conferir.sh
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source demo/comum.sh
 
-echo "== Gerador (últimas linhas de ~/gerador.log)"
-if pgrep -f producer/publisher.py >/dev/null; then echo "  rodando"; else echo "  PARADO"; fi
-tail -n 2 ~/gerador.log 2>/dev/null | sed 's/^/  /'
+echo "== Gerador (Cloud Run Job fraudflow-gerador)"
+# Última execução: sem horário de término, ainda está publicando.
+gcloud run jobs executions list --job=fraudflow-gerador --project="$PROJECT_ID" --region="$REGION"   --limit=1 --format='csv[no-heading](name,status.completionTime)' 2>/dev/null |
+  awk -F, '{print "  " $1 ": " ($2 == "" ? "RODANDO" : "terminou")}'
+echo "  cursor: $(gcloud storage cat gs://fraudflow-pdm-gps-data/gerador/cursor.json 2>/dev/null)"
 
 echo "== Dataflow"
 JOB=$(job_ativo)
@@ -42,6 +44,9 @@ bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false 
   WHERE processed_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 5 MINUTE)
   GROUP BY decisao
   ORDER BY transacoes DESC"
+
+echo "== VM do n8n"
+echo "  fraudflow-n8n: $(gcloud compute instances describe fraudflow-n8n --project="$PROJECT_ID" --zone="$ZONE"   --format='value(status)' 2>/dev/null)   (execuções: bash orquestracao/execucoes.sh)"
 
 echo "== API principal"
 curl -s -o /dev/null -w "  /health → %{http_code} em %{time_total}s\n" --max-time 120 \
