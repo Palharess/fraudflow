@@ -1,5 +1,5 @@
 -- ===========================================================================
--- 50 · Tabelas da orquestração (Trabalho Final)
+-- 50 · Tabelas da orquestração
 --
 -- O n8n automatiza três rotinas: verificar a saúde do sistema, avisar por
 -- e-mail as transações barradas e avaliar o modelo uma vez por dia. Cada uma

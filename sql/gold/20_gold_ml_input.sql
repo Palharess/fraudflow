@@ -5,8 +5,8 @@
 -- calculada aqui: elas nascem inteiras dentro do TRANSFORM do CREATE MODEL,
 -- para viajarem junto com o modelo quando ele for para o Vertex AI.
 --
--- Esta tabela é o espelho exato do contrato do evento do Trabalho 2. Se um
--- campo não está aqui, a API de outubro não vai tê-lo.
+-- Esta tabela é o espelho exato do contrato do evento do streaming. Se um
+-- campo não está aqui, a API não vai tê-lo.
 -- ===========================================================================
 
 CREATE OR REPLACE TABLE `${PROJECT_ID}.gold.ml_input`

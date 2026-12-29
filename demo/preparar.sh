@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prepara a demonstração ao vivo. Rodar ~60 minutos antes da apresentação.
+# Prepara a demonstração ao vivo. Leva de 5 a 15 minutos.
 #
 #   0. VM do n8n: liga, se estiver parada (os workflows voltam a rodar sozinhos)
 #   1. API principal com uma instância sempre ligada (sem partida a frio)
@@ -12,7 +12,7 @@
 # Uso, da raiz do repositório, com o ambiente do Beam ativo:
 #   source ~/venv-beam/bin/activate && bash demo/preparar.sh
 #
-# Depois da apresentação: bash infra/teardown.sh
+# Para desligar tudo depois: bash infra/teardown.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source demo/comum.sh

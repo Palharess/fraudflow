@@ -5,7 +5,7 @@
 -- is_fraud. O rótulo entra depois, por um JOIN em transaction_id, apenas para
 -- mostrar acerto e erro na tela.
 --
--- E a mesma separacao que a API do Trabalho 2 tera: la o evento chega sem
+-- E a mesma separacao que a API tem: la o evento chega sem
 -- rotulo nenhum, e o modelo precisa decidir sozinho.
 --
 -- O recorte é o período de validação — os 20% finais por tempo, que o

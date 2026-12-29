@@ -42,7 +42,7 @@ WITH tipado AS (
     -- a filtro acidental.
     REGEXP_REPLACE(merchant, r'^fraud_', '')           AS merchant_name,
 
-    -- ---- perfil do cliente (contexto estático do contrato do T2) ----
+    -- ---- perfil do cliente (contexto estático do contrato do evento) ----
     SAFE.PARSE_DATE('%Y-%m-%d', dob)                   AS customer_dob,
     SAFE_CAST(lat AS FLOAT64)                          AS customer_lat,
     SAFE_CAST(`long` AS FLOAT64)                       AS customer_long,
@@ -59,7 +59,7 @@ WITH tipado AS (
     source_file
 
     -- Ausentes de propósito: unix_time (deslocado sete anos) e first, last,
-    -- street, zip, gender e job — dados pessoais que o grupo decidiu não usar
+    -- street, zip, gender e job — dados pessoais que o projeto decidiu não usar
     -- para decidir fraude. Não trazê-los torna a escolha verificável.
   FROM `${PROJECT_ID}.bronze.transactions`
 )

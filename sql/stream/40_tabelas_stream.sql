@@ -8,8 +8,8 @@
 -- silver.transactions_stream: mesmas colunas canônicas da silver.transactions,
 -- mesma partição (data da transação) e mesmo cluster (categoria). Sem is_fraud:
 -- o evento chega sem rótulo. Três colunas a mais contam a viagem do evento:
--- quando foi publicado, quando foi processado e o id da mensagem. Desde o
--- Trabalho Final, outras cinco guardam o que a API respondeu: score, decisão,
+-- quando foi publicado, quando foi processado e o id da mensagem.
+-- Outras cinco guardam o que a API respondeu: score, decisão,
 -- versão do modelo, latência da chamada e quando o score chegou.
 --
 -- silver.transactions_stream_errors: o que o pipeline recusou, com o motivo e
@@ -44,8 +44,8 @@ PARTITION BY DATE(transaction_ts)
 CLUSTER BY category
 OPTIONS (description = 'Transações recebidas em streaming (Pub/Sub → Dataflow), limpas e pontuadas pela API');
 
--- Trabalho Final: o Dataflow passa a chamar a API e anexar o resultado. Numa
--- tabela criada antes disso, as colunas entram sem recriar nada; as linhas
+-- O Dataflow chama a API e anexa o resultado. Numa tabela criada antes dessa
+-- integração, as colunas entram sem recriar nada; as linhas
 -- antigas ficam com elas nulas.
 ALTER TABLE `${PROJECT_ID}.silver.transactions_stream`
   ADD COLUMN IF NOT EXISTS fraud_score     FLOAT64   OPTIONS (description = 'Score da API de fraude; nulo se a API não pontuou'),

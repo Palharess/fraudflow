@@ -1,15 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1320" height="670" viewBox="0 0 1320 670" font-family="Arial, Helvetica, sans-serif">
 <defs><marker id="p" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#52606d"/></marker></defs>
 <rect width="1320" height="670" fill="#ffffff"/>
-<text x="15" y="26" font-size="18" font-weight="bold" fill="#1f2933">FraudFlow · arquitetura do Trabalho Final</text>
+<text x="15" y="26" font-size="18" font-weight="bold" fill="#1f2933">FraudFlow · system architecture</text>
 <rect x="15" y="40" width="1050" height="150" rx="10" fill="#e8f0fe"/>
-<text x="27" y="62" font-size="13" font-weight="bold" fill="#1a56db">CAMADA BATCH · histórico (Trabalho 1)</text>
+<text x="27" y="62" font-size="13" font-weight="bold" fill="#1a56db">BATCH LAYER · historical data and model training</text>
 <rect x="15" y="205" width="1050" height="245" rx="10" fill="#e6f6ec"/>
-<text x="27" y="227" font-size="13" font-weight="bold" fill="#0e7a3d">CAMADA STREAMING · tempo real enriquecido (Trabalho 2 e Final)</text>
+<text x="27" y="227" font-size="13" font-weight="bold" fill="#0e7a3d">STREAMING LAYER · real-time scoring</text>
 <rect x="1085" y="40" width="220" height="615" rx="10" fill="#fff4e0"/>
-<text x="1097" y="62" font-size="13" font-weight="bold" fill="#b45309">MODELO E SERVIÇOS</text>
+<text x="1097" y="62" font-size="13" font-weight="bold" fill="#b45309">MODEL AND SERVICES</text>
 <rect x="15" y="470" width="1050" height="185" rx="10" fill="#f3e8fd"/>
-<text x="27" y="492" font-size="13" font-weight="bold" fill="#7e22ce">ORQUESTRAÇÃO · n8n numa VM do Compute Engine (Trabalho Final)</text>
+<text x="27" y="492" font-size="13" font-weight="bold" fill="#7e22ce">ORCHESTRATION · n8n on a Compute Engine VM</text>
 <polyline points="205,126 240,126" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="415,126 450,126" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="625,126 660,126" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
@@ -20,15 +20,15 @@
 <polyline points="625,331 642,331 642,381 660,381" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="835,293 870,293" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="538,157 537,222 957,222 958,262" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
-<text x="747" y="238" font-size="11" text-anchor="middle" fill="#52606d">o histórico também entra (vw_transactions_unified)</text>
+<text x="747" y="238" font-size="11" text-anchor="middle" fill="#52606d">history joins in (vw_transactions_unified)</text>
 <polyline points="538,362 537,440 1075,440 1075,316 1105,316" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
-<text x="760" y="434" font-size="11" text-anchor="middle" fill="#52606d">POST /v1/score/lote · até 50 por chamada, com retentativas</text>
+<text x="760" y="434" font-size="11" text-anchor="middle" fill="#52606d">POST /v1/score/lote · up to 50 per call, with retries</text>
 <polyline points="1045,126 1070,126 1070,109 1105,109" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="1045,126 1070,126 1070,199 1105,199" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="1195,228 1195,285" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
-<text x="1245" y="262" font-size="11" text-anchor="middle" fill="#52606d">imagem Docker</text>
+<text x="1245" y="262" font-size="11" text-anchor="middle" fill="#52606d">Docker image</text>
 <polyline points="927,510 927,458 117,458 118,362" fill="none" stroke="#52606d" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#p)"/>
-<text x="870" y="484" font-size="11" text-anchor="middle" fill="#52606d">n8n dispara o gerador</text>
+<text x="870" y="484" font-size="11" text-anchor="middle" fill="#52606d">triggers the generator</text>
 <polyline points="470,566 470,594" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <polyline points="600,566 600,594" fill="none" stroke="#52606d" stroke-width="1.6" marker-end="url(#p)"/>
 <rect x="30" y="95" width="175" height="62" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
@@ -36,65 +36,65 @@
 <text x="118" y="140" font-size="11" text-anchor="middle" fill="#52606d">raw/train/fraudTrain.csv</text>
 <rect x="240" y="95" width="175" height="62" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="328" y="122" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">bronze.transactions</text>
-<text x="328" y="140" font-size="11" text-anchor="middle" fill="#52606d">load job · texto, como chegou</text>
+<text x="328" y="140" font-size="11" text-anchor="middle" fill="#52606d">load job · raw strings</text>
 <rect x="450" y="95" width="175" height="62" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="538" y="122" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">silver.transactions</text>
-<text x="538" y="140" font-size="11" text-anchor="middle" fill="#52606d">tipada, limpa, sem duplicatas</text>
+<text x="538" y="140" font-size="11" text-anchor="middle" fill="#52606d">typed, clean, deduplicated</text>
 <rect x="660" y="95" width="175" height="62" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="748" y="122" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">gold.ml_input</text>
-<text x="748" y="140" font-size="11" text-anchor="middle" fill="#52606d">entrada do modelo</text>
+<text x="748" y="140" font-size="11" text-anchor="middle" fill="#52606d">model input</text>
 <rect x="870" y="95" width="175" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
 <text x="958" y="122" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">BigQuery ML</text>
 <text x="958" y="140" font-size="11" text-anchor="middle" fill="#52606d">fraud_boosted + TRANSFORM</text>
 <rect x="30" y="300" width="175" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
-<text x="118" y="327" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Gerador</text>
+<text x="118" y="327" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Event generator</text>
 <text x="118" y="345" font-size="11" text-anchor="middle" fill="#52606d">Cloud Run Job · fraudTest</text>
 <rect x="240" y="300" width="175" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
 <text x="328" y="327" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Pub/Sub</text>
-<text x="328" y="345" font-size="11" text-anchor="middle" fill="#52606d">tópico transactions</text>
+<text x="328" y="345" font-size="11" text-anchor="middle" fill="#52606d">transactions topic</text>
 <rect x="450" y="300" width="175" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
 <text x="538" y="327" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Dataflow</text>
-<text x="538" y="345" font-size="11" text-anchor="middle" fill="#52606d">limpa e pontua em lote</text>
+<text x="538" y="345" font-size="11" text-anchor="middle" fill="#52606d">cleans, scores in batches</text>
 <rect x="660" y="262" width="175" height="62" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="748" y="289" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">silver.transactions_</text>
-<text x="748" y="307" font-size="11" text-anchor="middle" fill="#52606d">stream · score e decisão</text>
+<text x="748" y="307" font-size="11" text-anchor="middle" fill="#52606d">stream · score + decision</text>
 <rect x="660" y="352" width="175" height="58" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="748" y="377" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">silver.transactions_</text>
-<text x="748" y="395" font-size="11" text-anchor="middle" fill="#52606d">stream_errors (+ motivo)</text>
+<text x="748" y="395" font-size="11" text-anchor="middle" fill="#52606d">stream_errors (+ reason)</text>
 <rect x="870" y="262" width="175" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
 <text x="958" y="289" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Gold · views</text>
-<text x="958" y="307" font-size="11" text-anchor="middle" fill="#52606d">decisões, alertas, minuto</text>
+<text x="958" y="307" font-size="11" text-anchor="middle" fill="#52606d">decisions, alerts, KPIs</text>
 <rect x="870" y="365" width="175" height="58" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="958" y="390" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">bronze.rotulos_holdout</text>
-<text x="958" y="408" font-size="11" text-anchor="middle" fill="#52606d">rótulos que chegam depois</text>
+<text x="958" y="408" font-size="11" text-anchor="middle" fill="#52606d">labels that arrive later</text>
 <rect x="1105" y="80" width="180" height="58" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="1195" y="105" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Vertex AI</text>
 <text x="1195" y="123" font-size="11" text-anchor="middle" fill="#52606d">Model Registry</text>
 <rect x="1105" y="170" width="180" height="58" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="1195" y="195" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Cloud Storage</text>
-<text x="1195" y="213" font-size="11" text-anchor="middle" fill="#52606d">EXPORT MODEL · artefato</text>
+<text x="1195" y="213" font-size="11" text-anchor="middle" fill="#52606d">EXPORT MODEL · artifact</text>
 <rect x="1105" y="285" width="180" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
 <text x="1195" y="312" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Cloud Run · fraudflow-api</text>
-<text x="1195" y="330" font-size="11" text-anchor="middle" fill="#52606d">modelo + faixas de decisão</text>
+<text x="1195" y="330" font-size="11" text-anchor="middle" fill="#52606d">model + decision policy</text>
 <rect x="1105" y="385" width="180" height="62" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
 <text x="1195" y="412" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Cloud Run · api-bq</text>
-<text x="1195" y="430" font-size="11" text-anchor="middle" fill="#52606d">ML.PREDICT (contingência)</text>
+<text x="1195" y="430" font-size="11" text-anchor="middle" fill="#52606d">ML.PREDICT (fallback)</text>
 <rect x="1105" y="520" width="180" height="62" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
-<text x="1195" y="547" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Cloud Run · painel</text>
-<text x="1195" y="565" font-size="11" text-anchor="middle" fill="#52606d">Gold ao vivo + enviar fraude</text>
+<text x="1195" y="547" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Cloud Run · dashboard</text>
+<text x="1195" y="565" font-size="11" text-anchor="middle" fill="#52606d">live Gold + send a fraud</text>
 <rect x="30" y="510" width="235" height="56" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
-<text x="148" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">01 · Saúde (a cada 5 min)</text>
-<text x="148" y="552" font-size="11" text-anchor="middle" fill="#52606d">APIs, Dataflow e pontuação</text>
+<text x="148" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">01 · Health (every 5 min)</text>
+<text x="148" y="552" font-size="11" text-anchor="middle" fill="#52606d">APIs, Dataflow, scoring</text>
 <rect x="290" y="510" width="235" height="56" rx="7" fill="#ffffff" stroke="#1f2933" stroke-width="2"/>
-<text x="408" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">02 · Alerta (a cada minuto)</text>
-<text x="408" y="552" font-size="11" text-anchor="middle" fill="#52606d">barradas novas por e-mail</text>
+<text x="408" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">02 · Alerts (every minute)</text>
+<text x="408" y="552" font-size="11" text-anchor="middle" fill="#52606d">newly flagged, by email</text>
 <rect x="550" y="510" width="235" height="56" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
-<text x="668" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">03 · Avaliação (todo dia, 6h)</text>
-<text x="668" y="552" font-size="11" text-anchor="middle" fill="#52606d">decisões × rótulos reais</text>
+<text x="668" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">03 · Evaluation (daily, 6 am)</text>
+<text x="668" y="552" font-size="11" text-anchor="middle" fill="#52606d">decisions vs. true labels</text>
 <rect x="810" y="510" width="235" height="56" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
-<text x="928" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">04 · Gerador (dias úteis, 9h)</text>
-<text x="928" y="552" font-size="11" text-anchor="middle" fill="#52606d">dispara o Cloud Run Job</text>
+<text x="928" y="534" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">04 · Generator (weekdays, 9 am)</text>
+<text x="928" y="552" font-size="11" text-anchor="middle" fill="#52606d">triggers the Cloud Run Job</text>
 <rect x="410" y="594" width="255" height="46" rx="7" fill="#ffffff" stroke="#9aa5b1" stroke-width="1.2"/>
-<text x="538" y="613" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">E-mail (Gmail SMTP)</text>
-<text x="538" y="631" font-size="11" text-anchor="middle" fill="#52606d">alertas, saúde, falhas, relatório</text>
+<text x="538" y="613" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2933">Email (SMTP)</text>
+<text x="538" y="631" font-size="11" text-anchor="middle" fill="#52606d">alerts, health, failures, report</text>
 </svg>

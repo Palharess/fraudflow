@@ -3,10 +3,10 @@
 --
 -- TODAS as features do modelo nascem aqui dentro, no TRANSFORM. Esse é o
 -- ponto central da arquitetura: o TRANSFORM é serializado junto com o modelo,
--- então quando ele for para o Vertex AI em outubro, a API vai aplicar
+-- então quando ele for para o Vertex AI, a API vai aplicar
 -- exatamente este código — não uma reimplementação em Python que diverge.
 --
--- A entrada é gold.ml_input, que é o espelho do contrato do evento do T2.
+-- A entrada é gold.ml_input, que é o espelho do contrato do evento do streaming.
 -- ===========================================================================
 
 CREATE OR REPLACE MODEL `${PROJECT_ID}.gold.fraud_logistic`
@@ -38,7 +38,7 @@ TRANSFORM (
   -- ST_DISTANCE e ST_GEOGPOINT NAO constam na lista de funcoes que o BigQuery
   -- aceita dentro do TRANSFORM ao exportar/implantar o modelo, e GEOGRAPHY e
   -- um tipo proibido nesse caminho. Com ST_* o modelo TREINA normalmente, mas
-  -- o deploy no Vertex AI em outubro fica em risco. ACOS(-1) e o pi.
+  -- o deploy no Vertex AI fica em risco. ACOS(-1) e o pi.
   2 * 6371.0 * ATAN2(
     SQRT(
       POW(SIN((merchant_lat - customer_lat) * ACOS(-1) / 360), 2)

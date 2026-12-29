@@ -1,14 +1,14 @@
-# Evidências dos testes · Trabalho 2
+# Validation
 
-Saídas reais dos testes, executados entre 02 e 03/11/2026 no projeto
-`fraudflow-pdm-gps`. Foram tiradas só as linhas de ruído: avisos do TensorFlow
-sobre GPU e logs de instalação. A ordem segue a do trabalho.
+Console output from the tests that gated each stage, recorded in November and December 2026
+on the deployed project. Only noise was removed (TensorFlow GPU warnings, install logs).
+Output is kept as printed, in Portuguese, with an explanation in English.
 
 ---
 
-## 1. Modelo registrado e exportado (notebook 05, Parte A)
+## 1. Model registered and exported (notebook 05, part A)
 
-Depois do retreino com a idade numérica:
+After retraining with the numeric age formula:
 
 ```
 BigQuery ML
@@ -38,30 +38,33 @@ Exportação concluída: gs://fraudflow-pdm-gps-data/models/fraud_boosted/202611
   xgboost_predictor-0.1.tar.gz
 ```
 
-## 2. Por que a primeira exportação falhou (notebook 05, Parte A2)
+## 2. Why the first export failed (notebook 05, part A2)
 
-Primeira tentativa, antes da correção:
+First attempt, before the fix:
 
 ```
 Model export with TRANSFORM only supports numerical type arguments of function $less,
 but was given type STRING.
 ```
 
-As duas fórmulas de idade dão o mesmo resultado em toda a tabela:
+Both age formulas return the same value for every row in the table (0 different ages):
 
 ```
 linhas    idades_diferentes
 1296675   0
 ```
 
-Modelos mínimos de teste:
+Minimal test models: the one comparing dates as text failed with the same error, the one
+comparing numbers was exported.
 
 ```
 export_teste_atual       FALHOU    (idade comparada como texto: mesmo erro)
 export_teste_idade_num   EXPORTOU  (idade comparada como número)
 ```
 
-## 3. Métricas depois do retreino (notebook 04)
+## 3. Metrics after retraining (notebook 04)
+
+Metrics of both models, then the confusion matrix of the boosted trees at a 0.5 threshold:
 
 ```
 modelo              recall   precision  f1      roc_auc  accuracy
@@ -74,7 +77,9 @@ real 0           254626       3370
 real 1           46           1492
 ```
 
-## 4. Endpoint do Vertex AI sem máquina disponível (notebook 05, Parte B)
+## 4. No machine available for a Vertex AI endpoint (notebook 05, part B)
+
+Three machine types were tried:
 
 ```
 implantando em e2-standard-2...
@@ -86,12 +91,14 @@ implantando em n1-standard-2...
 sem capacidade para n1-standard-2 agora: 503 Machine type temporarily unavailable, ...
 ```
 
-Cota do projeto na região: *Custom model serving CPUs per region* = 24, uso 0.
+Project quota in the region: *Custom model serving CPUs per region* = 24, usage 0. The limit
+was capacity, not quota.
 
-## 5. Paridade dentro da imagem Docker (`api/scripts/paridade.py`)
+## 5. Parity inside the Docker image (`api/scripts/paridade.py`)
 
-O modelo exportado, dentro da imagem que vai para o Cloud Run, comparado com o
-BigQuery nas mesmas 50 transações da janela de validação:
+The exported model, inside the image that goes to Cloud Run, compared with BigQuery on the same
+50 transactions from the validation window. It checks which timestamp formats the exported
+`TRANSFORM` accepts, then every feature, then the score (maximum difference: 0):
 
 ```
 modelo: fraudflow-boosted v2 · gs://fraudflow-pdm-gps-data/models/fraud_boosted/20261102_221500
@@ -141,13 +148,15 @@ Latência da inferência, uma transação por vez, sem HTTP:
 PARIDADE CONFIRMADA · fraudflow-boosted v2
 ```
 
-Antes da correção do `is_night`, o mesmo teste mostrava:
+Before the `is_night` fix, the same test showed a difference of 0.86:
 
 ```
 com +00        aceito   diferença máxima 8.59e-01
 ```
 
-## 6. API principal publicada, testada por HTTP (`api/scripts/paridade_http.py`)
+## 6. Primary API, tested over HTTP (`api/scripts/paridade_http.py`)
+
+Median latency of 51 ms from Cloud Shell; an invalid amount is rejected with 422.
 
 ```
 /health  200  98 ms  {'status': 'ok', 'backend': 'modelo-local', 'modelo': 'fraudflow-boosted v2 · ...'}
@@ -167,9 +176,11 @@ Entrada inválida (amount = 0): 422 · Input should be greater than 0
 API APROVADA · https://fraudflow-api-eflb2lisiq-uc.a.run.app
 ```
 
-A diferença de 4.99e-07 é o arredondamento do score para 6 casas na resposta.
+The 4.99e-07 difference comes from rounding the score to 6 decimals in the response.
 
-## 7. API de contingência publicada, testada por HTTP
+## 7. Fallback API, tested over HTTP
+
+Same scores, median latency of 613 ms.
 
 ```
 /health  200  110 ms  {'status': 'ok', 'backend': 'bigquery-ml-predict', 'modelo': 'gold.fraud_boosted · BigQuery ML · treinado em 02/11/2026 21:34 UTC'}
@@ -189,9 +200,9 @@ Entrada inválida (amount = 0): 422 · Input should be greater than 0
 API APROVADA · https://fraudflow-api-bq-eflb2lisiq-uc.a.run.app
 ```
 
-## 8. Streaming com o pipeline no Cloud Shell (DirectRunner)
+## 8. Streaming with the pipeline running locally (DirectRunner)
 
-Gerador:
+Generator:
 
 ```
 Publicando gs://fraudflow-pdm-gps-data/holdout/fraudTest.csv → transactions a 10 eventos/s (linhas 0 a 200)
@@ -200,7 +211,7 @@ Publicando gs://fraudflow-pdm-gps-data/holdout/fraudTest.csv → transactions a 
 Período reproduzido: 2020-06-21 12:14:25 → 2020-06-21 13:21:16
 ```
 
-Contagem nas tabelas:
+Row counts: 200 valid and 6 rejected, as published:
 
 ```
 tabela    linhas
@@ -208,7 +219,8 @@ validas   200
 erros     6
 ```
 
-A emenda entre histórico e tempo real na `gold.vw_transactions_unified`:
+Where history ends and live traffic begins, in `gold.vw_transactions_unified`. Labels are empty on
+the stream, as they would be in real life:
 
 ```
 origin  quando               category        valor   is_fraud
@@ -220,7 +232,7 @@ stream  21/06/2020 12:14:33  personal_care   29.84
 stream  21/06/2020 12:14:53  health_fitness  41.28
 ```
 
-Erros por motivo:
+One error of each kind, all with the expected reason:
 
 ```
 error_reason                          eventos  exemplo_id
@@ -232,14 +244,13 @@ tipo_invalido:trans_date_trans_time   1        teste-invalido-0a37dd1c2c85
 valor_nao_positivo                    1        teste-invalido-9cb02873756f
 ```
 
-## 9. Streaming no Dataflow
+## 9. Streaming on Dataflow
 
-Job `fraudflow-stream` (2026-11-03_07_13_52-17010001497972538288), 1 worker
-n1-standard-2. Nos primeiros minutos, o Dataflow avisou *Startup of the worker
-pool in us-central1 failed to bring up any of the desired 1 workers* (falta de
-máquina na região), tentou de novo sozinho e começou a processar.
+Job `fraudflow-stream`, one n1-standard-2 worker. For the first minutes Dataflow reported *Startup
+of the worker pool in us-central1 failed to bring up any of the desired 1 workers*, then retried
+on its own and started processing.
 
-Gerador, continuando o replay:
+Generator, continuing the replay:
 
 ```
 Publicando gs://fraudflow-pdm-gps-data/holdout/fraudTest.csv → transactions a 20 eventos/s (linhas 200 a 1200)
@@ -247,14 +258,14 @@ Publicando gs://fraudflow-pdm-gps-data/holdout/fraudTest.csv → transactions a 
 Período reproduzido: 2020-06-21 13:21:20 → 2020-06-21 19:03:09
 ```
 
-Republicação das 50 primeiras, para o teste de duplicatas:
+The first 50 rows published again, for the duplicate test:
 
 ```
 Publicando ... (linhas 0 a 50)
 50 transações e 0 inválidos de teste em 3 s (20.0/s)
 ```
 
-Consulta 1 · as duas origens na view:
+Both sources in the unified view:
 
 ```
 origin  transacoes  primeira_transacao       ultima_transacao         ultima_chegada
@@ -262,29 +273,84 @@ batch   1296675     2019-01-01 00:00:18 UTC  2020-06-21 12:13:37 UTC  2026-09-04
 stream  1200        2020-06-21 12:14:25 UTC  2020-06-21 19:03:09 UTC  2026-11-03 15:23:45 UTC
 ```
 
-Consulta 3 · atraso da publicação no Pub/Sub até o início do processamento no Beam
-(`processed_at` é marcado quando o pipeline recebe o evento, antes da gravação no
-BigQuery):
+Delay from publishing to the start of processing in Beam (560 ms on average, 3.2 s at p95).
+`processed_at` is set when the pipeline receives the event, before writing to BigQuery:
 
 ```
 eventos  atraso_medio_ms  atraso_p95_ms
 1050     560              3189
 ```
 
-Consulta 5 · duplicatas:
+Duplicates: 1,250 rows in the table, 1,200 in the view:
 
 ```
 linhas_na_tabela  transacoes_distintas  linhas_na_view
 1250              1200                  1200
 ```
 
-Desligamento (`infra/teardown.sh`):
+## 10. Decision thresholds (`sql/ml/34_limiares_decisao.sql`)
+
+On the validation window:
+
+| Decision | Criterion | Threshold | Recall | Precision |
+|---|---|---|---|---|
+| Review | recall of at least 95% | 0.725 | 95% | |
+| Block | precision of at least 95% | 0.9919 | 73% | 95% |
+
+## 11. Dataflow calling the scoring API
+
+`demo/conferir.sh`, with the generator publishing 5 transactions per second. Every transaction in
+the 5-minute window has a decision; a missing score would show up as an extra `SEM SCORE` row.
+
+First run (December 1):
 
 ```
-== Dataflow
-Started draining job [2026-11-03_07_13_52-17010001497972538288]
-== Vertex AI
-  apagado: 7979864518014533632
+| decisao | transacoes | score_medio | latencia_lote_p50_ms | latencia_lote_p95_ms |
+| APROVAR |        891 |      0.0092 |                 43.0 |                103.0 |
+| REVISAR |          4 |      0.9355 |                 36.0 |                100.0 |
 ```
 
-O job terminou no estado *Drained* (no console em português, "Reduzido").
+Later run (December 4):
+
+```
+| validas_5min | erros_5min |   ultima_chegada    |
+|         1087 |          3 | 2026-12-04 10:46:11 |
+
+| decisao | transacoes | score_medio | latencia_lote_p50_ms | latencia_lote_p95_ms |
+| APROVAR |       1098 |      0.0213 |                 21.0 |                 30.0 |
+| REVISAR |          3 |      0.8492 |                 19.0 |                 21.0 |
+```
+
+The two tables come from separate queries a few seconds apart, which is why the totals differ
+slightly. The 3 errors are consistent with the invalid test events the generator injects, about one
+per minute.
+
+## 12. Orchestration
+
+n8n triggers the generator (`orquestracao/executar.sh 04`):
+
+```
+  success  Executar agora
+  success  Parâmetros
+  success  Token do GCP
+  success  Execuções do gerador
+  success  Já está rodando?
+  success  Gerador livre?
+  success  Disparar gerador
+Resultado: success
+```
+
+Flagged transactions emailed and recorded a few minutes later:
+
+```
+| decisao  | avisadas | ultimo_envio |
+| BLOQUEAR |        4 | 15:14:55     |
+| REVISAR  |        3 | 15:13:55     |
+```
+
+## 13. One fraud, end to end
+
+A confirmed fraud sent from the dashboard: processed 0.7 s after publishing, blocked with a score of
+0.9973 (16 ms API call), visible in BigQuery after 5.6 s.
+
+![Dashboard](img/dashboard.png)

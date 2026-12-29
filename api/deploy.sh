@@ -75,7 +75,7 @@ else
 fi
 
 echo "== Cloud Run"
-# Sem instância mínima: parado, não cobra. Para o ensaio e a apresentação,
+# Sem instância mínima: parado, não cobra. Para uma demonstração,
 # subir com --min-instances=1 evita a primeira chamada lenta.
 gcloud run deploy "$SERVICO" \
   --project="$PROJECT_ID" --region="$REGION" \

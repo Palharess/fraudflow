@@ -1,67 +1,62 @@
-# Painel em tempo real
+# Real-time dashboard
 
-Página web no Cloud Run (`fraudflow-painel`) que mostra as transações do
-streaming conforme chegam ao BigQuery, já com o score e a decisão da API, e um
-botão que manda uma fraude real pelo pipeline inteiro.
+Private web page on Cloud Run (`fraudflow-painel`). It shows transactions as they reach
+BigQuery, already scored, and has a button that sends a real fraud through the whole
+pipeline. The interface is in Portuguese.
 
-## O que a página mostra
+![Dashboard](../docs/img/dashboard.png)
 
-- **Indicadores da janela** (15 min a 3 h): transações, ritmo por segundo,
-  barradas (revisão + bloqueio) e o valor bloqueado, latência da API por lote,
-  tempo da publicação até a decisão e transações sem score.
-- **Decisões por minuto**: volume empilhado por decisão e, numa escala própria,
-  as barradas (que são ~1% e sumiriam no gráfico de volume). Passar o mouse
-  mostra o minuto em detalhe.
-- **Últimas transações**: as 50 mais recentes, com filtro para as barradas e as
-  bloqueadas da janela inteira. Clicar numa linha mostra o score num medidor com
-  as faixas da decisão (aprovar, revisar, bloquear), lidas do `/health` da API.
+## What it shows
 
-A página se atualiza a cada 5 s (para quando a aba fica em segundo plano) e
-pode ser pausada.
+- **KPIs for the selected window** (15 minutes to 3 hours): transactions, rate, flagged
+  transactions and blocked amount, API latency per batch, time from publishing to decision,
+  and transactions without a score.
+- **Decisions per minute.** Flagged transactions get a second chart with its own scale: at
+  about 1% of the volume, they would be invisible in the main one.
+- **Latest transactions**, with filters for flagged and blocked. Clicking a row shows its
+  score against the decision thresholds, which are read from the API's `/health`.
 
-## O botão "Enviar fraude"
+The page refreshes every 5 seconds and pauses in background tabs. It has no front-end
+dependencies: charts are SVG drawn in plain JavaScript.
 
-Sorteia uma fraude **confirmada** do conjunto de teste (rótulo em
-`bronze.rotulos_holdout`) que já passou pelo streaming, de preferência uma que o
-modelo bloqueou, e a publica de novo no Pub/Sub com um id novo (`demo-...`) e o
-mesmo conteúdo. A página acompanha a transação por `/api/transacao/{id}`:
+## The "send a fraud" button
 
-| Etapa | Onde | De onde vem o horário |
+It picks a **confirmed** fraud from the test set that has already been through the stream,
+preferring one the model blocked, and republishes it to Pub/Sub under a new id (`demo-...`).
+The page then follows it stage by stage:
+
+| Stage | Where | Source of the timestamp |
 |---|---|---|
-| Publicada | Pub/Sub | resposta do botão |
-| Processada | Dataflow | `processed_at` |
-| Pontuada | API no Cloud Run | `scored_at`, com decisão, score e latência |
-| Gravada | BigQuery | quando a linha aparece na consulta |
-| Alerta por e-mail | n8n (a cada minuto) | `ops.alertas_enviados.enviado_em` |
+| Published | Pub/Sub | response to the button |
+| Processed | Dataflow | `processed_at` |
+| Scored | API on Cloud Run | `scored_at`, with decision, score and latency |
+| Stored | BigQuery | when the row shows up in the query |
+| Alerted | n8n, every minute | `ops.alertas_enviados.enviado_em` |
 
-Um envio a cada 10 s, no máximo: é um botão de demonstração, não um gerador.
+This demonstrates the path, not the model: a transaction the model already blocked is
+expected to be blocked again. Model quality is measured separately, by the daily evaluation.
 
-## Rotas
+## Routes
 
-| Rota | O que faz |
+| Route | What it does |
 |---|---|
-| `GET /` | A página (`app/estatico/`) |
-| `GET /api/painel?minutos=30` | Indicadores por minuto e últimas transações, em duas consultas paralelas |
-| `GET /api/transacao/{id}` | Uma transação e, se já houve, o e-mail de alerta |
-| `POST /api/fraude` | Reenvia uma fraude confirmada |
-| `GET /health` | Saúde do serviço |
+| `GET /api/painel?minutos=30` | KPIs per minute and latest transactions, from two parallel queries |
+| `GET /api/transacao/{id}` | One transaction and, if sent, its alert |
+| `POST /api/fraude` | Republishes a confirmed fraud, at most once every 10 seconds |
+| `GET /health` | Service health |
 
-Todas as consultas são parametrizadas e leem as views de
+Queries are parameterized and read the views in
 [`sql/ops/51_gold_stream.sql`](../sql/ops/51_gold_stream.sql).
 
-## Publicar e abrir
+## Deploy and open
 
 ```bash
 bash painel/deploy.sh
 ```
 
-Cria a conta `fraudflow-painel` (só lê o BigQuery e só publica no tópico
-`transactions`), constrói a imagem no Cloud Build e publica o serviço como
-**privado**: o botão escreve no Pub/Sub, então o painel não fica aberto na
-internet. Para abrir, o proxy do gcloud autentica com a sua conta:
+The service account can only read the BigQuery objects it needs and publish to one topic.
+The service requires authentication because the button writes to Pub/Sub. To open it:
 
 ```bash
 gcloud run services proxy fraudflow-painel --region=us-central1 --port=8080
 ```
-
-No Cloud Shell, **Visualização na Web → Visualizar na porta 8080**.

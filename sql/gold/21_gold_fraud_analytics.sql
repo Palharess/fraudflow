@@ -2,7 +2,7 @@
 -- 21 · gold.fraud_analytics
 --
 -- Camada de inteligência de negócio: agregados de fraude por categoria, hora
--- e estado. E o que o Looker Studio consome e o que vira slide.
+-- e estado. É o que uma ferramenta de BI, como o Looker Studio, consome.
 --
 -- SEM a data no GROUP BY, de proposito: com ~2.400 transacoes por dia para
 -- 17.136 combinacoes possiveis, agrupar por dia deixaria quase uma linha por
