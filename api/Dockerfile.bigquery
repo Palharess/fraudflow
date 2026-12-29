@@ -1,5 +1,5 @@
-# API de contingência: pontua pelo ML.PREDICT do BigQuery. Mesmo código da
-# imagem principal, sem TensorFlow e sem o artefato do modelo.
+# Fallback API: scores through BigQuery ML.PREDICT. Same code as the primary
+# image, without TensorFlow and without the model artifact.
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

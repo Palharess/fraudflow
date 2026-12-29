@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Traz para o repositório os workflows como estão no n8n da VM, depois de uma
-# edição pela interface. Cada workflow vai para o arquivo que já tem o mesmo
-# id; um workflow novo ganha um arquivo com o próprio id.
+# Brings the workflows into the repository as they are in the n8n VM, after an
+# edit in the UI. Each workflow goes to the file that already has the same id; a
+# new workflow gets a file named after its id.
 #
-# O JSON exportado não leva senha: a credencial aparece só pelo id e nome. Os
-# campos que descrevem a instância, e não o workflow, são retirados: o dono
-# (com nome e e-mail da conta do n8n), o estado das execuções, os contadores de
-# versão e as datas. Nós, conexões e configurações ficam como o n8n exportou.
+# The exported JSON contains no password: the credential appears only by id and
+# name. Fields that describe the instance rather than the workflow are removed:
+# the owner (with the name and email of the n8n account), execution state, version
+# counters and dates. Nodes, connections and settings stay as n8n exported them.
 #
-# Uso, da raiz do repositório: bash orquestracao/exportar.sh && git diff orquestracao/
+# Usage, from the repository root: bash orquestracao/exportar.sh && git diff orquestracao/
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source orquestracao/comum.sh

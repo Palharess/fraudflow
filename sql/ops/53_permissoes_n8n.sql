@@ -1,9 +1,9 @@
 -- ===========================================================================
--- 53 · O que a conta de serviço do n8n pode ler e gravar no BigQuery
+-- 53 · What the n8n service account can read and write in BigQuery
 --
--- Leitura das camadas que as rotinas consultam e gravação só onde o n8n
--- registra: o dataset ops e a tabela da avaliação diária. O resto da Gold e a
--- Silver ficam somente leitura. Rodar depois dos scripts 50 a 52.
+-- Reads the layers its routines query, and writes only where n8n keeps records:
+-- the ops dataset and the daily evaluation table. The rest of Gold and Silver are
+-- read-only. Run after scripts 50 to 52.
 -- ===========================================================================
 
 GRANT `roles/bigquery.dataViewer` ON SCHEMA `${PROJECT_ID}.silver`

@@ -1,5 +1,5 @@
-# Gerador de eventos como Cloud Run Job. Os argumentos de cada execução
-# (duração, taxa) vêm do job ou do n8n; o cursor, da variável GERADOR_CURSOR.
+# Event generator as a Cloud Run Job. The arguments of each execution (duration,
+# rate) come from the job or from n8n; the cursor, from the GERADOR_CURSOR variable.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

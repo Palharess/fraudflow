@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Baixa a exportação do modelo para api/modelo/, de onde o Dockerfile a copia.
-# Grava em api/modelo/VERSAO a versão do Registry e a origem do artefato.
+# Downloads the exported model to api/modelo/, from where the Dockerfile copies it.
+# Writes the Registry version and the source of the artifact to api/modelo/VERSAO.
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-fraudflow-pdm-gps}"
@@ -11,8 +11,8 @@ DESTINO="$(cd "$(dirname "$0")/.." && pwd)/modelo"
 rm -rf "$DESTINO"
 mkdir -p "$DESTINO"
 
-# A exportação do BigQuery cria objetos vazios que representam pastas (nomes
-# terminados em /). Só os arquivos de verdade são copiados.
+# The BigQuery export creates empty objects that stand for folders (names ending
+# in /). Only actual files are copied.
 gcloud storage ls "$EXPORT_URI/**" | grep -v '/$' | while read -r uri; do
   relativo="${uri#"$EXPORT_URI"/}"
   mkdir -p "$DESTINO/$(dirname "$relativo")"
@@ -24,6 +24,6 @@ VERSAO=$(gcloud ai models describe fraudflow-boosted \
 echo "fraudflow-boosted v${VERSAO} · ${EXPORT_URI}" > "$DESTINO/VERSAO"
 
 echo
-echo "Modelo em $DESTINO:"
+echo "Model in $DESTINO:"
 find "$DESTINO" -type f | sed "s|$DESTINO/|  |" | sort
 echo "  VERSAO: $(cat "$DESTINO/VERSAO")"

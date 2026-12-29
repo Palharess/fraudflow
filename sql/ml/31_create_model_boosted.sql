@@ -1,12 +1,11 @@
 -- ===========================================================================
--- 31 · Modelo v2 — árvores impulsionadas
+-- 31 · Model v2: boosted trees
 --
--- TRANSFORM idêntico ao do v1, de propósito: a comparação entre os dois
--- modelos só é honesta se as features forem exatamente as mesmas. O que muda
--- é o algoritmo.
+-- Same TRANSFORM as v1, on purpose: the comparison between the two models is only
+-- fair if the features are exactly the same. What changes is the algorithm.
 --
--- CUSTO: treino de modelo tem tarifa propria e nao entra na cota gratuita.
--- O boosted tree tem ainda um componente de treino cobrado a parte.
+-- COST: model training has its own pricing and is not covered by the free tier.
+-- Boosted trees also have a training component billed separately.
 -- ===========================================================================
 
 CREATE OR REPLACE MODEL `${PROJECT_ID}.gold.fraud_boosted`
@@ -21,19 +20,19 @@ TRANSFORM (
   (EXTRACT(HOUR FROM transaction_ts) >= 22
    OR EXTRACT(HOUR FROM transaction_ts) <= 3)             AS is_night,
 
-  -- Aniversário comparado como número: na exportação para o Vertex AI, o <
-  -- dentro do TRANSFORM só aceita argumentos numéricos.
+  -- Birthday compared as a number: in an exported model, the < inside the
+  -- TRANSFORM only accepts numeric arguments.
   DATE_DIFF(DATE(transaction_ts), customer_dob, YEAR)
     - IF(EXTRACT(MONTH FROM DATE(transaction_ts)) * 100
            + EXTRACT(DAY FROM DATE(transaction_ts))
          < EXTRACT(MONTH FROM customer_dob) * 100
            + EXTRACT(DAY FROM customer_dob), 1, 0)        AS age,
 
-  -- Haversine em km. Escrito com ATAN2/SIN/COS/SQRT/POW de proposito:
-  -- ST_DISTANCE e ST_GEOGPOINT NAO constam na lista de funcoes que o BigQuery
-  -- aceita dentro do TRANSFORM ao exportar/implantar o modelo, e GEOGRAPHY e
-  -- um tipo proibido nesse caminho. Com ST_* o modelo TREINA normalmente, mas
-  -- o deploy no Vertex AI fica em risco. ACOS(-1) e o pi.
+  -- Haversine in km. Written with ATAN2/SIN/COS/SQRT/POW on purpose: ST_DISTANCE
+  -- and ST_GEOGPOINT are NOT in the list of functions BigQuery accepts inside the
+  -- TRANSFORM when exporting or deploying the model, and GEOGRAPHY is a forbidden
+  -- type there. With ST_* the model TRAINS normally, but serving it outside
+  -- BigQuery is at risk. ACOS(-1) is pi.
   2 * 6371.0 * ATAN2(
     SQRT(
       POW(SIN((merchant_lat - customer_lat) * ACOS(-1) / 360), 2)

@@ -1,27 +1,27 @@
 -- ===========================================================================
--- 34 · Limiares da decisão da API: APROVAR / REVISAR / BLOQUEAR
+-- 34 · Decision thresholds of the API: APROVAR / REVISAR / BLOQUEAR
 --
--- O fraud_score sozinho não diz o que fazer com a transação. A política tem
--- duas faixas:
+-- The fraud_score alone does not say what to do with a transaction. The policy
+-- has two thresholds:
 --
---   REVISAR  · a partir de um limiar que ainda captura quase todas as fraudes
---              (recall alto); abaixo dele, a transação é aprovada direto.
---   BLOQUEAR · a partir de um limiar em que quase todos os bloqueios são
---              fraude de verdade (precisão alta).
+--   REVISAR  (review) · from a threshold that still catches almost all frauds
+--                       (high recall); below it, the transaction is approved.
+--   BLOQUEAR (block)  · from a threshold where almost every block is an actual
+--                       fraud (high precision).
 --
--- Entre os dois, a transação vai para análise humana.
+-- Between the two, the transaction goes to human review.
 --
--- A curva padrão do ML.ROC_CURVE tem pontos esparsos no topo do score. Aqui a
--- janela de validação do treino (os 20% finais por tempo, que o modelo não viu
--- ao treinar) é pontuada uma vez, e precisão e recall são medidos numa grade
--- fina de limiares. O fraudTest, que alimenta o streaming, fica fora da escolha.
+-- The default ML.ROC_CURVE has few points at the top of the score range. Here the
+-- training validation window (the last 20% by time, not used to fit the trees) is
+-- scored once, and precision and recall are measured on a fine grid of thresholds.
+-- fraudTest, which feeds the stream, plays no part in the choice.
 --
--- O resultado lista os candidatos. Os escolhidos vão para o deploy da API:
+-- The result lists the candidates. The chosen ones go to the API deployment:
 --   LIMIAR_REVISAR=... LIMIAR_BLOQUEAR=... bash api/deploy.sh local
 -- ===========================================================================
 
 WITH corte AS (
-  -- Início dos 20% finais por tempo: o mesmo recorte do DATA_SPLIT_METHOD='SEQ'.
+  -- Start of the last 20% by time: the same split as DATA_SPLIT_METHOD='SEQ'.
   SELECT APPROX_QUANTILES(transaction_ts, 5)[OFFSET(4)] AS inicio_validacao
   FROM `${PROJECT_ID}.gold.ml_input`
 ),
@@ -38,7 +38,7 @@ pontuadas AS (
   FROM ML.PREDICT(MODEL `${PROJECT_ID}.gold.fraud_boosted`, (SELECT * FROM validacao))
 ),
 grade AS (
-  -- De 0,005 em 0,005, e de 0,0001 em 0,0001 perto do topo, onde o score satura.
+  -- Steps of 0.005, and of 0.0001 near the top, where the score saturates.
   SELECT ROUND(limiar, 4) AS limiar FROM UNNEST(GENERATE_ARRAY(0.05, 0.99, 0.005)) AS limiar
   UNION DISTINCT
   SELECT ROUND(limiar, 4) FROM UNNEST(GENERATE_ARRAY(0.99, 0.9999, 0.0001)) AS limiar

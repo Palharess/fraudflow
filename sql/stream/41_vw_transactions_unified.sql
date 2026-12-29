@@ -1,27 +1,26 @@
 -- ===========================================================================
--- 41 · Visão unificada: histórico (batch) + tempo real (stream)
+-- 41 · Unified view: history (batch) + real time (stream)
 --
--- Uma consulta só enxerga as duas fontes como uma tabela. A coluna origin diz
--- de onde veio cada linha, e arrived_at quando ela chegou ao BigQuery.
+-- A single query sees both sources as one table. The origin column says where each
+-- row came from, and arrived_at when it reached BigQuery.
 --
--- As duas fontes cobrem períodos seguidos: o batch é o fraudTrain, até
--- 21/06/2020 às 12:13; o stream reproduz o fraudTest, que começa logo depois.
+-- The two sources cover consecutive periods: batch is fraudTrain, up to 2020-06-21
+-- 12:13; stream replays fraudTest, which starts right after.
 --
--- Duplicatas: o lado batch já sai único da Silver. O lado stream pode repetir
--- uma transação, porque o Pub/Sub entrega cada mensagem pelo menos uma vez e o
--- gerador pode ser reiniciado. A view mantém a primeira chegada de cada
--- transaction_id. A tabela física continua com as repetições, que ficam
--- visíveis para auditoria.
+-- Duplicates: the batch side is already unique when it leaves Silver. The stream
+-- side may repeat a transaction, because Pub/Sub delivers each message at least
+-- once and the generator can be restarted. The view keeps the first arrival of each
+-- transaction_id. The physical table keeps the repeats, visible for auditing.
 --
--- O score da API (fraud_score, decisao, modelo) só existe no stream: o
--- histórico foi usado para treinar o modelo, não passa pela API.
+-- The API score (fraud_score, decisao, modelo) only exists on the stream: the
+-- history was used to train the model and does not go through the API.
 --
--- O rótulo is_fraud só existe no batch. No stream ele é nulo: na vida real, o
--- rótulo chega dias depois, com a contestação da compra.
+-- The is_fraud label only exists on the batch side. On the stream it is null: in
+-- real life, the label arrives days later, through a chargeback.
 -- ===========================================================================
 
 CREATE OR REPLACE VIEW `${PROJECT_ID}.gold.vw_transactions_unified`
-OPTIONS (description = 'Transações do histórico (batch) e do tempo real (stream), sem duplicatas')
+OPTIONS (description = 'Historical (batch) and real-time (stream) transactions, without duplicates')
 AS
 SELECT
   'batch'               AS origin,
@@ -70,7 +69,7 @@ SELECT
   processed_at          AS arrived_at
 FROM `${PROJECT_ID}.silver.transactions_stream`
 WHERE TRUE
--- Primeira chegada de cada transação; empate resolvido pelo id da mensagem.
+-- First arrival of each transaction; ties are broken by the message id.
 QUALIFY ROW_NUMBER() OVER (
           PARTITION BY transaction_id
           ORDER BY processed_at, pubsub_message_id

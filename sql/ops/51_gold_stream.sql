@@ -1,21 +1,21 @@
 -- ===========================================================================
--- 51 · Gold do tempo real: decisões, alertas e indicadores por minuto
+-- 51 · Real-time Gold: decisions, alerts and per-minute KPIs
 --
--- Três views sobre a silver.transactions_stream, que o Dataflow grava já com
--- o score e a decisão da API:
+-- Three views over silver.transactions_stream, which Dataflow writes already with
+-- the score and decision from the API:
 --
---   gold.vw_stream_decisoes   · uma linha por transação (a primeira chegada,
---                               mesma regra da vw_transactions_unified), com o
---                               atraso da publicação até a decisão
---   gold.vw_alertas           · só as barradas: REVISAR e BLOQUEAR
---   gold.vw_stream_por_minuto · volume, decisões, latência e atraso por minuto
+--   gold.vw_stream_decisoes   · one row per transaction (the first arrival, same
+--                               rule as vw_transactions_unified), with the delay
+--                               from publishing to the decision
+--   gold.vw_alertas           · only the flagged ones: REVISAR and BLOQUEAR
+--   gold.vw_stream_por_minuto · volume, decisions, latency and delay per minute
 --
--- São views, não tabelas: o tempo real não espera uma carga. O painel e o n8n
--- leem daqui.
+-- They are views, not tables: real time does not wait for a load. The dashboard
+-- and n8n read from here.
 -- ===========================================================================
 
 CREATE OR REPLACE VIEW `${PROJECT_ID}.gold.vw_stream_decisoes`
-OPTIONS (description = 'Transações do streaming, sem duplicatas, com a decisão da API e o atraso')
+OPTIONS (description = 'Streaming transactions, without duplicates, with the API decision and the delay')
 AS
 SELECT
   transaction_id,
@@ -32,7 +32,7 @@ SELECT
   published_at,
   processed_at,
   scored_at,
-  -- Do gerador até a decisão: Pub/Sub, Dataflow e a chamada à API.
+  -- From the generator to the decision: Pub/Sub, Dataflow and the API call.
   TIMESTAMP_DIFF(scored_at, published_at, MILLISECOND) / 1000 AS atraso_s
 FROM `${PROJECT_ID}.silver.transactions_stream`
 WHERE TRUE
@@ -42,7 +42,7 @@ QUALIFY ROW_NUMBER() OVER (
         ) = 1;
 
 CREATE OR REPLACE VIEW `${PROJECT_ID}.gold.vw_alertas`
-OPTIONS (description = 'Transações barradas pela API (REVISAR e BLOQUEAR), para alerta e análise')
+OPTIONS (description = 'Transactions flagged by the API (REVISAR and BLOQUEAR), for alerts and analysis')
 AS
 SELECT
   transaction_id,
@@ -59,7 +59,7 @@ FROM `${PROJECT_ID}.gold.vw_stream_decisoes`
 WHERE decisao IN ('REVISAR', 'BLOQUEAR');
 
 CREATE OR REPLACE VIEW `${PROJECT_ID}.gold.vw_stream_por_minuto`
-OPTIONS (description = 'Indicadores do tempo real por minuto de processamento')
+OPTIONS (description = 'Real-time KPIs per processing minute')
 AS
 SELECT
   TIMESTAMP_TRUNC(processed_at, MINUTE)                             AS minuto,

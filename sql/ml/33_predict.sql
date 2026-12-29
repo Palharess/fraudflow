@@ -1,15 +1,15 @@
 -- ===========================================================================
--- 33 · Predição — a demo ao vivo
+-- 33 · Prediction
 --
--- Repare na estrutura: o modelo recebe SÓ os campos do contrato, sem
--- is_fraud. O rótulo entra depois, por um JOIN em transaction_id, apenas para
--- mostrar acerto e erro na tela.
+-- Note the structure: the model gets ONLY the contract fields, without is_fraud.
+-- The label comes in later, through a JOIN on transaction_id, just to show hits
+-- and misses.
 --
--- E a mesma separacao que a API tem: la o evento chega sem
--- rotulo nenhum, e o modelo precisa decidir sozinho.
+-- The API has the same separation: there the event arrives with no label at all,
+-- and the model has to decide on its own.
 --
--- O recorte é o período de validação — os 20% finais por tempo, que o
--- DATA_SPLIT_METHOD='SEQ' reservou e o modelo nunca viu no treino.
+-- The rows come from the validation period: the last 20% by time, which
+-- DATA_SPLIT_METHOD='SEQ' reserved and the trees were not fitted on.
 -- ===========================================================================
 
 WITH corte AS (
@@ -17,7 +17,7 @@ WITH corte AS (
   FROM `${PROJECT_ID}.gold.ml_input`
 ),
 
--- Só os campos do contrato. Nenhum rótulo passa por aqui.
+-- Only the contract fields. No label goes through here.
 evento AS (
   SELECT
     transaction_id,
@@ -47,7 +47,7 @@ pontuado AS (
                   (SELECT * FROM evento))
 )
 
--- O rótulo só encosta na predição AGORA, depois da inferência.
+-- The label only meets the prediction NOW, after inference.
 SELECT
   FORMAT_TIMESTAMP('%d/%m %H:%M', p.transaction_ts)       AS quando,
   p.category                                              AS categoria,

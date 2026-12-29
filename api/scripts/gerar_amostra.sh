@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Gera api/teste/amostra.json: 25 fraudes e 25 legítimas da janela de validação
-# do treino, com o score do ML.PREDICT e as features do ML.TRANSFORM como
-# referência (colunas f_*). O holdout não é usado.
+# Creates api/teste/amostra.json: 25 frauds and 25 legitimate transactions from
+# the training validation window, with the ML.PREDICT score and the ML.TRANSFORM
+# features as reference (f_* columns). The holdout is not used.
 set -euo pipefail
 
 PROJECT_ID="${PROJECT_ID:-fraudflow-pdm-gps}"
@@ -37,8 +37,8 @@ referencia AS (
             city_pop
      FROM amostra))
 ),
--- O ML.TRANSFORM devolve só as colunas do TRANSFORM, sem o transaction_id.
--- A ligação com a amostra usa as colunas que o TRANSFORM repassa sem mudar.
+-- ML.TRANSFORM returns only the TRANSFORM columns, without transaction_id.
+-- The join to the sample uses the columns the TRANSFORM passes through unchanged.
 features AS (
   SELECT * FROM ML.TRANSFORM(
     MODEL \`${PROJECT_ID}.gold.fraud_boosted\`,
@@ -73,4 +73,4 @@ EOF
 bq --project_id="$PROJECT_ID" --location=us-central1 query \
   --use_legacy_sql=false --format=json --max_rows=100 "$SQL" > "$DESTINO/amostra.json"
 
-echo "$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))))" "$DESTINO/amostra.json") transações em $DESTINO/amostra.json"
+echo "$(python3 -c "import json,sys; print(len(json.load(open(sys.argv[1]))))" "$DESTINO/amostra.json") transactions in $DESTINO/amostra.json"

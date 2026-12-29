@@ -1,23 +1,23 @@
 -- ===========================================================================
 -- 20 · gold.ml_input
 --
--- Repassa os campos canônicos da Silver, mais o rótulo. NENHUMA feature é
--- calculada aqui: elas nascem inteiras dentro do TRANSFORM do CREATE MODEL,
--- para viajarem junto com o modelo quando ele for para o Vertex AI.
+-- Passes through the canonical Silver fields, plus the label. NO feature is
+-- computed here: they are all created inside the TRANSFORM of CREATE MODEL, so
+-- that they travel with the model wherever it is served.
 --
--- Esta tabela é o espelho exato do contrato do evento do streaming. Se um
--- campo não está aqui, a API não vai tê-lo.
+-- This table mirrors the streaming event contract exactly. If a field is not
+-- here, the API will not have it.
 -- ===========================================================================
 
 CREATE OR REPLACE TABLE `${PROJECT_ID}.gold.ml_input`
 PARTITION BY DATE(transaction_ts)
 AS
 SELECT
-  -- identificador: não é feature, serve para juntar o rótulo depois da
-  -- predição e para auditar um caso específico na demo
+  -- identifier: not a feature, used to join the label after the prediction and
+  -- to audit a specific case
   transaction_id,
 
-  -- ---- os dez campos do contrato ----
+  -- ---- contract fields ----
   transaction_ts,
   customer_dob,
   customer_lat,
@@ -28,14 +28,14 @@ SELECT
   category,
   city_pop,
 
-  -- ---- rótulo ----
+  -- ---- label ----
   is_fraud,
 
-  -- Chave de corte temporal em texto, no formato 'YYYY-MM-DD HH:MM:SS'.
-  -- Neste formato a ordem alfabética é a ordem cronológica, então o recorte
-  -- do DATA_SPLIT_METHOD='SEQ' fica idêntico ao que sairia do TIMESTAMP.
-  -- Alternativa ao TIMESTAMP no DATA_SPLIT_COL. O teste de exportação do
-  -- notebook 05 mostrou que o TIMESTAMP é aceito, então hoje não é usada.
+  -- Time split key as text, in the format 'YYYY-MM-DD HH:MM:SS'. In this format
+  -- alphabetical order is chronological order, so the DATA_SPLIT_METHOD='SEQ'
+  -- split is identical to the one the TIMESTAMP would give.
+  -- An alternative to the TIMESTAMP in DATA_SPLIT_COL. The export test in
+  -- notebook 05 showed that the TIMESTAMP is accepted, so it is not used today.
   FORMAT_TIMESTAMP('%Y-%m-%d %H:%M:%S', transaction_ts)  AS split_key
 
 FROM `${PROJECT_ID}.silver.transactions`;

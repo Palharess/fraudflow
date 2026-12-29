@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
-# Plano B: o job não conseguiu worker. Cancela o job atual, espera ele encerrar
-# de verdade e sobe outro, com outro tipo de máquina.
+# Plan B: the job could not get a worker. Cancels the current job, waits until it
+# is really over and submits another one, with a different machine type.
 #
 #   MAQUINA=e2-standard-2 bash demo/reiniciar_dataflow.sh
 #
-# Cancelar, e não drenar: um job sem worker não tem o que drenar, e o drain
-# pode demorar. As mensagens que ele não confirmou continuam na assinatura e são
-# lidas pelo job novo.
+# Cancel rather than drain: a job without a worker has nothing to drain, and
+# draining can take long. Messages it did not acknowledge stay in the
+# subscription and are read by the new job.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source demo/comum.sh
 
 python -c "import apache_beam" 2>/dev/null ||
-  { echo "Ative antes o ambiente do Beam: source ~/venv-beam/bin/activate"; exit 1; }
+  { echo "First activate the Beam environment: source ~/venv-beam/bin/activate"; exit 1; }
 
 JOB=$(job_ativo)
 if [[ -n "$JOB" ]]; then
-  echo "== Cancelando $JOB"
+  echo "== Cancelling $JOB"
   gcloud dataflow jobs cancel "$JOB" --project="$PROJECT_ID" --region="$REGION"
-  # Só com o job anterior encerrado o novo pode usar o mesmo nome.
+  # The new job can only take the same name once the previous one is over.
   esperar_estado "$JOB" JOB_STATE_CANCELLED JOB_STATE_DRAINED JOB_STATE_FAILED JOB_STATE_DONE
 fi
 
-echo "== Novo job com ${MAQUINA:-n1-standard-2}"
+echo "== New job with ${MAQUINA:-n1-standard-2}"
 bash streaming/run.sh dataflow
 esperar_estado "$(job_ativo)" JOB_STATE_RUNNING
-echo "Confira o worker no console e depois: bash demo/conferir.sh"
+echo "Check the worker in the console, then: bash demo/conferir.sh"

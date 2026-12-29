@@ -1,16 +1,17 @@
 -- ===========================================================================
 -- 21 · gold.fraud_analytics
 --
--- Camada de inteligência de negócio: agregados de fraude por categoria, hora
--- e estado. É o que uma ferramenta de BI, como o Looker Studio, consome.
+-- Business intelligence layer: fraud aggregates by category, hour and state. This
+-- is what a BI tool such as Looker Studio reads.
 --
--- SEM a data no GROUP BY, de proposito: com ~2.400 transacoes por dia para
--- 17.136 combinacoes possiveis, agrupar por dia deixaria quase uma linha por
--- transacao e a taxa de fraude viraria 0% ou 100%. Sem a data, sao no maximo
--- 17.136 linhas com ~76 transacoes cada, e a taxa passa a ter significado.
+-- NO date in the GROUP BY, on purpose: with ~2,400 transactions a day for 17,136
+-- possible combinations, grouping by day would leave almost one row per
+-- transaction, and the fraud rate would be either 0% or 100%. Without the date
+-- there are at most 17,136 rows with ~76 transactions each, and the rate becomes
+-- meaningful.
 --
--- Não alimenta o modelo. Aqui as agregações são livres, porque nada daqui
--- entra no TRANSFORM.
+-- It does not feed the model. Any aggregation is fine here, because nothing in
+-- this table goes into the TRANSFORM.
 -- ===========================================================================
 
 CREATE OR REPLACE TABLE `${PROJECT_ID}.gold.fraud_analytics` AS

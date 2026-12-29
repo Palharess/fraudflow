@@ -1,4 +1,4 @@
-# Imagem de contingência: consulta o ML.PREDICT do BigQuery, sem TensorFlow.
+# Fallback image: queries BigQuery ML.PREDICT, no TensorFlow.
 fastapi==0.115.6
 uvicorn==0.32.1
 pydantic==2.10.4

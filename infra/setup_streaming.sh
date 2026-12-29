@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Prepara o streaming. Pode rodar mais de uma vez: o que já existe é mantido.
+# Sets up the streaming layer. Safe to run more than once: what exists is kept.
 #
-#   1. APIs do Pub/Sub e do Dataflow
-#   2. tópico transactions e assinatura transactions-dataflow
-#   3. tabelas silver.transactions_stream e _errors, e a view unificada
-#   4. conta de serviço do Dataflow, só com os papéis necessários
+#   1. Pub/Sub and Dataflow APIs
+#   2. transactions topic and transactions-dataflow subscription
+#   3. silver.transactions_stream and _errors tables, and the unified view
+#   4. Dataflow service account, with only the roles it needs
 #
-# Uso, da raiz do repositório: bash infra/setup_streaming.sh
+# Usage, from the repository root: bash infra/setup_streaming.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,8 +23,8 @@ gcloud services enable pubsub.googleapis.com dataflow.googleapis.com --project="
 echo "== Pub/Sub"
 gcloud pubsub topics describe "$TOPICO" --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud pubsub topics create "$TOPICO" --project="$PROJECT_ID"
-# Mensagens não confirmadas ficam guardadas por um dia: se o Dataflow estiver
-# parado, o que o gerador publicar espera por ele.
+# Unacknowledged messages are kept for one day: if Dataflow is stopped, whatever
+# the generator publishes waits for it.
 gcloud pubsub subscriptions describe "$ASSINATURA" --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud pubsub subscriptions create "$ASSINATURA" --topic="$TOPICO" \
     --ack-deadline=60 --message-retention-duration=1d --project="$PROJECT_ID"
@@ -36,23 +36,23 @@ for arquivo in sql/stream/40_tabelas_stream.sql sql/stream/41_vw_transactions_un
     bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet
 done
 
-echo "== Conta de serviço do Dataflow"
+echo "== Dataflow service account"
 gcloud iam service-accounts describe "$CONTA" --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud iam service-accounts create fraudflow-dataflow --display-name="FraudFlow Dataflow" \
     --project="$PROJECT_ID"
-# Executar como worker do Dataflow e gravar no BigQuery.
+# Run as a Dataflow worker and write to BigQuery.
 for papel in roles/dataflow.worker roles/bigquery.dataEditor; do
   gcloud projects add-iam-policy-binding "$PROJECT_ID" \
     --member="serviceAccount:${CONTA}" --role="$papel" --condition=None --quiet >/dev/null
 done
-# Ler só a própria assinatura.
+# Read only its own subscription.
 for papel in roles/pubsub.subscriber roles/pubsub.viewer; do
   gcloud pubsub subscriptions add-iam-policy-binding "$ASSINATURA" \
     --member="serviceAccount:${CONTA}" --role="$papel" --project="$PROJECT_ID" --quiet >/dev/null
 done
-# Arquivos temporários e de staging do job, no bucket do projeto.
+# Temporary and staging files of the job, in the project bucket.
 gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" \
   --member="serviceAccount:${CONTA}" --role=roles/storage.objectAdmin --quiet >/dev/null
 
 echo
-echo "Pronto: tópico ${TOPICO}, assinatura ${ASSINATURA}, tabelas e view, conta ${CONTA}"
+echo "Done: topic ${TOPICO}, subscription ${ASSINATURA}, tables and view, service account ${CONTA}"

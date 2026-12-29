@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Cria (ou substitui) no n8n a credencial SMTP "Gmail FraudFlow", que os
-# workflows usam para mandar e-mail.
+# Creates (or replaces) in n8n the SMTP credential "Gmail FraudFlow", which the
+# workflows use to send email.
 #
-# A senha é uma senha de app do Google (myaccount.google.com/apppasswords,
-# exige verificação em duas etapas), não a senha da conta. Ela é digitada aqui,
-# sem eco, e vai pela conexão SSH direto para dentro do contêiner, onde o n8n
-# a guarda criptografada. Não fica em arquivo no Cloud Shell nem no repositório.
+# The password is a Google app password (myaccount.google.com/apppasswords,
+# requires 2-step verification), not the account password. It is typed here,
+# without echo, and goes over SSH straight into the container, where n8n stores
+# it encrypted. It is not written to any file in Cloud Shell or the repository.
 #
-# Uso, da raiz do repositório: bash orquestracao/credencial_gmail.sh
+# Usage, from the repository root: bash orquestracao/credencial_gmail.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source orquestracao/comum.sh
 
-read -rp "Conta Gmail que envia: " conta
-read -rsp "Senha de app (16 letras, sem espaços): " senha
+read -rp "Gmail account that sends: " conta
+read -rsp "App password (16 letters, no spaces): " senha
 echo
 
-# O id é o que os workflows referenciam; a mesma credencial é reaproveitada.
+# Workflows reference this id; the same credential is reused.
 CREDENCIAL=$(CONTA="$conta" SENHA="$senha" python3 -c '
 import json, os
 print(json.dumps([{

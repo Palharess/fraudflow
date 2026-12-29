@@ -1,13 +1,13 @@
 #!/bin/bash
-# Script de inicialização da VM do n8n. Roda a cada boot, como root.
+# Startup script of the n8n VM. Runs on every boot, as root.
 #
-# A VM usa o Container-Optimized OS, que já vem com Docker. Este script recria
-# o contêiner do n8n com a configuração atual dos metadados da VM; os dados do
-# n8n (workflows, credenciais, histórico) ficam no volume n8n_dados e
-# sobrevivem à recriação.
+# The VM uses Container-Optimized OS, which ships with Docker. This script
+# recreates the n8n container with the current configuration from the VM metadata;
+# the n8n data (workflows, credentials, history) lives in the n8n_dados volume and
+# survives the recreation.
 #
-# O n8n escuta só em 127.0.0.1: não há porta aberta para a internet. O acesso
-# é por túnel SSH via IAP (ver orquestracao/README.md).
+# n8n only listens on 127.0.0.1: no port is open to the internet. Access is through
+# an SSH tunnel over IAP (see orquestracao/README.md).
 set -euo pipefail
 
 atributo() {
@@ -20,8 +20,8 @@ IMAGEM=$(atributo n8n-imagem)
 docker volume create n8n_dados >/dev/null
 docker rm -f n8n >/dev/null 2>&1 || true
 
-# FRAUDFLOW_*: o que os workflows leem com $env. Os e-mails (a conta Gmail
-# que envia e quem recebe) vêm dos metadados, não do repositório.
+# FRAUDFLOW_*: what the workflows read with $env. The emails (the Gmail account
+# that sends and who receives) come from the metadata, not from the repository.
 docker run -d --name n8n --restart=unless-stopped \
   -p 127.0.0.1:5678:5678 \
   -v n8n_dados:/home/node/.n8n \

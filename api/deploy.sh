@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Publica a API no Cloud Run.
+# Deploys the API to Cloud Run.
 #
-#   bash deploy.sh local       serviço fraudflow-api     modelo no container (principal)
-#   bash deploy.sh bigquery    serviço fraudflow-api-bq  ML.PREDICT (contingência)
+#   bash deploy.sh local       service fraudflow-api     model in the container (primary)
+#   bash deploy.sh bigquery    service fraudflow-api-bq  ML.PREDICT (fallback)
 #
-# Por padrão a imagem é construída no Cloud Build. Com IMAGEM_LOCAL definida,
-# publica uma imagem já construída no Cloud Shell, como a que passou no teste
-# de paridade:
+# By default the image is built on Cloud Build. When IMAGEM_LOCAL is set, an
+# image already built in Cloud Shell is deployed instead, such as the one that
+# passed the parity test:
 #   IMAGEM_LOCAL=fraudflow-api:local bash deploy.sh local
 #
-# Os limiares da decisão (APROVAR / REVISAR / BLOQUEAR) são obrigatórios. Saem
-# do sql/ml/34_limiares_decisao.sql:
+# The decision thresholds (APROVAR / REVISAR / BLOQUEAR) are required. They come
+# from sql/ml/34_limiares_decisao.sql:
 #   LIMIAR_REVISAR=0.xx LIMIAR_BLOQUEAR=0.yy bash deploy.sh local
 set -euo pipefail
 cd "$(dirname "$0")"
 
 BACKEND="${1:-local}"
-: "${LIMIAR_REVISAR:?defina LIMIAR_REVISAR (resultado do sql/ml/34_limiares_decisao.sql)}"
-: "${LIMIAR_BLOQUEAR:?defina LIMIAR_BLOQUEAR (resultado do sql/ml/34_limiares_decisao.sql)}"
+: "${LIMIAR_REVISAR:?set LIMIAR_REVISAR (result of sql/ml/34_limiares_decisao.sql)}"
+: "${LIMIAR_BLOQUEAR:?set LIMIAR_BLOQUEAR (result of sql/ml/34_limiares_decisao.sql)}"
 PROJECT_ID="${PROJECT_ID:-fraudflow-pdm-gps}"
 REGION="${REGION:-us-central1}"
 REPOSITORIO="fraudflow"
@@ -26,8 +26,8 @@ case "$BACKEND" in
   local)
     SERVICO="fraudflow-api"
     DOCKERFILE="Dockerfile"
-    MEMORIA="2Gi"     # TensorFlow + XGBoost carregados
-    [[ -f modelo/model.bst ]] || { echo "Falta o modelo: rode antes bash scripts/baixar_modelo.sh"; exit 1; }
+    MEMORIA="2Gi"     # TensorFlow + XGBoost loaded
+    [[ -f modelo/model.bst ]] || { echo "Model not found: first run bash scripts/baixar_modelo.sh"; exit 1; }
     ;;
   bigquery)
     SERVICO="fraudflow-api-bq"
@@ -35,7 +35,7 @@ case "$BACKEND" in
     MEMORIA="512Mi"
     ;;
   *)
-    echo "Uso: bash deploy.sh local|bigquery"; exit 1 ;;
+    echo "Usage: bash deploy.sh local|bigquery"; exit 1 ;;
 esac
 
 CONTA="${SERVICO}@${PROJECT_ID}.iam.gserviceaccount.com"
@@ -45,18 +45,18 @@ echo "== APIs"
 gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
   cloudbuild.googleapis.com --project="$PROJECT_ID"
 
-echo "== Repositório de imagens"
+echo "== Image repository"
 gcloud artifacts repositories describe "$REPOSITORIO" --location="$REGION" \
   --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud artifacts repositories create "$REPOSITORIO" --repository-format=docker \
     --location="$REGION" --project="$PROJECT_ID"
 
-echo "== Conta de serviço própria do serviço"
+echo "== Service account"
 gcloud iam service-accounts describe "$CONTA" --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud iam service-accounts create "$SERVICO" --display-name="FraudFlow ${SERVICO}" \
     --project="$PROJECT_ID"
-# Só a contingência acessa o GCP: roda consultas e lê o modelo no BigQuery. A
-# principal não recebe papel nenhum, porque o modelo está dentro da imagem.
+# Only the fallback accesses GCP: it runs queries and reads the model in
+# BigQuery. The primary gets no role at all, because the model is in the image.
 if [[ "$BACKEND" == "bigquery" ]]; then
   for papel in roles/bigquery.jobUser roles/bigquery.dataViewer; do
     gcloud projects add-iam-policy-binding "$PROJECT_ID" \
@@ -64,7 +64,7 @@ if [[ "$BACKEND" == "bigquery" ]]; then
   done
 fi
 
-echo "== Imagem $IMAGEM"
+echo "== Image $IMAGEM"
 if [[ -n "${IMAGEM_LOCAL:-}" ]]; then
   gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
   docker tag "$IMAGEM_LOCAL" "$IMAGEM"
@@ -75,8 +75,8 @@ else
 fi
 
 echo "== Cloud Run"
-# Sem instância mínima: parado, não cobra. Para uma demonstração,
-# subir com --min-instances=1 evita a primeira chamada lenta.
+# No minimum instance: idle costs nothing. For a live demo, setting
+# --min-instances=1 avoids a slow first call.
 gcloud run deploy "$SERVICO" \
   --project="$PROJECT_ID" --region="$REGION" \
   --image="$IMAGEM" \

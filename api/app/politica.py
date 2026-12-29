@@ -1,11 +1,11 @@
-"""Política de decisão: transforma o fraud_score em APROVAR, REVISAR ou BLOQUEAR.
+"""Decision policy: turns the fraud_score into APROVAR, REVISAR or BLOQUEAR.
 
-    score <  revisar            → APROVAR
-    revisar ≤ score < bloquear  → REVISAR   (vai para análise humana)
-    score ≥ bloquear            → BLOQUEAR
+    score <  revisar            → APROVAR   (approve)
+    revisar ≤ score < bloquear  → REVISAR   (review by a person)
+    score ≥ bloquear            → BLOQUEAR  (block)
 
-Os dois limiares vêm do ambiente (o deploy.sh os exige) e são escolhidos pela
-curva ROC na janela de validação do treino: sql/ml/34_limiares_decisao.sql.
+Both thresholds come from the environment (deploy.sh requires them) and are
+chosen on the training validation window: sql/ml/34_limiares_decisao.sql.
 """
 import os
 from dataclasses import dataclass
@@ -23,7 +23,7 @@ class Politica:
             bloquear=float(os.environ.get("LIMIAR_BLOQUEAR", "0.9")),
         )
         if not 0 <= politica.revisar <= politica.bloquear <= 1:
-            raise ValueError(f"limiares inválidos: {politica}")
+            raise ValueError(f"invalid thresholds: {politica}")
         return politica
 
     def decidir(self, score):

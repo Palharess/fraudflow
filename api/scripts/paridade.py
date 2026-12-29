@@ -1,13 +1,13 @@
-"""Confere, dentro da imagem da API, se o modelo carregado reproduz o BigQuery.
+"""Checks, inside the API image, whether the loaded model reproduces BigQuery.
 
-Duas comparações, nas mesmas 50 transações:
-  1. features: o TRANSFORM local contra o ML.TRANSFORM (colunas f_* da amostra);
-  2. score: o modelo local contra o ML.PREDICT.
+Two comparisons, on the same 50 transactions:
+  1. features: the local TRANSFORM against ML.TRANSFORM (f_* columns of the sample);
+  2. score: the local model against ML.PREDICT.
 
-Roda no container, com scripts/ e teste/ montados (ver api/README.md):
+Runs in the container, with scripts/ and teste/ mounted (see api/README.md):
     python scripts/paridade.py /teste/amostra.json
 
-Termina com código 0 só se todas as verificações passarem.
+Exits with code 0 only if every check passes.
 """
 import json
 import math
@@ -26,13 +26,14 @@ FEATURES = ("amount", "log_amount", "category", "hour", "day_of_week",
             "is_night", "age", "distance_km", "city_pop")
 CATEGORICAS = {"category", "is_night"}
 
-# Candidatos para o TIMESTAMP na entrada do TRANSFORM. O formato só é aceito se
-# o score bater com o ML.PREDICT: um fuso errado não dá erro, só muda a hora.
+# Candidate formats for the TIMESTAMP input of the TRANSFORM. A format is only
+# accepted if the score matches ML.PREDICT: a wrong time zone raises no error, it
+# just changes the hour.
 FORMATOS_TS = {
-    "com +00":       "%Y-%m-%d %H:%M:%S+00",
-    "texto simples": "%Y-%m-%d %H:%M:%S",
-    "com UTC":       "%Y-%m-%d %H:%M:%S UTC",
-    "ISO com Z":     "%Y-%m-%dT%H:%M:%SZ",
+    "with +00": "%Y-%m-%d %H:%M:%S+00",
+    "plain text": "%Y-%m-%d %H:%M:%S",
+    "with UTC": "%Y-%m-%d %H:%M:%S UTC",
+    "ISO with Z": "%Y-%m-%dT%H:%M:%SZ",
 }
 
 
@@ -54,25 +55,25 @@ def carregar(caminho):
 
 
 def comparar_features(modelo, linhas, transacoes):
-    """Diferença de cada feature entre o TRANSFORM local e o ML.TRANSFORM."""
+    """Difference of each feature between the local TRANSFORM and ML.TRANSFORM."""
     locais = modelo.features(transacoes)
-    print(f"Features da primeira transação (local): {locais[0]}\n")
+    print(f"Features of the first transaction (local): {locais[0]}\n")
     com_referencia = [i for i, l in enumerate(linhas) if l.get("f_amount") is not None]
-    print(f"Features comparadas com o ML.TRANSFORM em {len(com_referencia)} de {len(linhas)} transações:")
+    print(f"Features compared with ML.TRANSFORM on {len(com_referencia)} of {len(linhas)} transactions:")
     iguais = True
     for nome in FEATURES:
         if nome in CATEGORICAS:
-            # A categoria é comparada exatamente: qualquer diferença muda a
-            # posição no vocabulário. Só o booleano tem a grafia normalizada.
+            # The category is compared exactly: any difference changes its position
+            # in the vocabulary. Only the boolean has its spelling normalized.
             normalizar = str.lower if nome == "is_night" else (lambda v: v)
             erros = sum(normalizar(str(locais[i][nome])) != normalizar(str(linhas[i][f"f_{nome}"]))
                         for i in com_referencia)
-            print(f"  {nome:<12} {erros} diferentes")
+            print(f"  {nome:<12} {erros} different")
             iguais &= erros == 0
         else:
             diferenca = max((abs(float(locais[i][nome]) - float(linhas[i][f"f_{nome}"]))
                              for i in com_referencia), default=0.0)
-            print(f"  {nome:<12} diferença máxima {diferenca:.2e}")
+            print(f"  {nome:<12} maximum difference {diferenca:.2e}")
             iguais &= diferenca < 1e-6
     print()
     return iguais and len(com_referencia) == len(linhas)
@@ -81,9 +82,9 @@ def comparar_features(modelo, linhas, transacoes):
 def main(caminho):
     linhas, transacoes, referencia = carregar(caminho)
     modelo = ModeloLocal(DIRETORIO_MODELO)
-    print(f"modelo: {modelo.versao}\n")
+    print(f"model: {modelo.versao}\n")
 
-    print("Entradas do TRANSFORM:")
+    print("TRANSFORM inputs:")
     for nome, spec in sorted(modelo._entradas.items()):
         print(f"  {nome:<16} {spec.dtype.name}")
     print()
@@ -94,61 +95,61 @@ def main(caminho):
         try:
             candidatos = modelo.pontuar(transacoes)
         except Exception as erro:
-            print(f"{nome:<14} recusado: {str(erro).splitlines()[-1][:200]}")
+            print(f"{nome:<14} rejected: {str(erro).splitlines()[-1][:200]}")
             continue
         if len(candidatos) != len(referencia):
-            print(f"{nome:<14} devolveu {len(candidatos)} scores para {len(referencia)} transações")
+            print(f"{nome:<14} returned {len(candidatos)} scores for {len(referencia)} transactions")
             continue
         diferenca = max(abs(s - r) for s, r in zip(candidatos, referencia))
-        print(f"{nome:<14} aceito   diferença máxima {diferenca:.2e}")
+        print(f"{nome:<14} accepted   maximum difference {diferenca:.2e}")
         if diferenca < TOLERANCIA and escolhido is None:
             escolhido, scores = nome, candidatos
     print()
 
-    # As features são comparadas no formato escolhido ou, se nenhum bateu, no
-    # primeiro candidato, para mostrar onde está a diferença.
+    # Features are compared in the chosen format or, if none matched, in the first
+    # candidate, to show where the difference is.
     modelo.formato_ts = FORMATOS_TS[escolhido or next(iter(FORMATOS_TS))]
     try:
         features_iguais = comparar_features(modelo, linhas, transacoes)
     except Exception as erro:
-        print(f"Não foi possível comparar as features: {erro}\n")
+        print(f"Could not compare the features: {erro}\n")
         features_iguais = False
 
     verificacoes = {
-        f"{ESPERADO} transações na amostra": len(transacoes) == len(referencia) == ESPERADO,
-        # Se a ligação com o ML.TRANSFORM duplicasse linhas, um id se repetiria.
-        f"{ESPERADO} transaction_id distintos": len({l["transaction_id"] for l in linhas}) == ESPERADO,
-        "fraudes e legítimas presentes": {str(l["is_fraud"]) for l in linhas} == {"0", "1"},
-        "features iguais às do ML.TRANSFORM": features_iguais,
-        "algum formato de TIMESTAMP bateu": escolhido is not None,
+        f"{ESPERADO} transactions in the sample": len(transacoes) == len(referencia) == ESPERADO,
+        # If the join with ML.TRANSFORM duplicated rows, an id would repeat.
+        f"{ESPERADO} distinct transaction_id values": len({l["transaction_id"] for l in linhas}) == ESPERADO,
+        "both frauds and legitimate transactions present": {str(l["is_fraud"]) for l in linhas} == {"0", "1"},
+        "features equal to ML.TRANSFORM": features_iguais,
+        "some TIMESTAMP format matched": escolhido is not None,
     }
     if scores is not None:
         diferencas = [abs(s - r) for s, r in zip(scores, referencia)]
-        verificacoes[f"{ESPERADO} scores devolvidos"] = len(scores) == ESPERADO
-        verificacoes["scores finitos entre 0 e 1"] = all(math.isfinite(s) and 0 <= s <= 1 for s in scores)
-        verificacoes[f"diferença máxima < {TOLERANCIA:g}"] = max(diferencas) < TOLERANCIA
+        verificacoes[f"{ESPERADO} scores returned"] = len(scores) == ESPERADO
+        verificacoes["finite scores between 0 and 1"] = all(math.isfinite(s) and 0 <= s <= 1 for s in scores)
+        verificacoes[f"maximum difference < {TOLERANCIA:g}"] = max(diferencas) < TOLERANCIA
 
-        print(f"formato escolhido: {escolhido} ({FORMATOS_TS[escolhido]!r})")
-        print(f"diferença máxima de score: {max(diferencas):.2e}\n")
-        print("Maiores diferenças:")
+        print(f"chosen format: {escolhido} ({FORMATOS_TS[escolhido]!r})")
+        print(f"maximum score difference: {max(diferencas):.2e}\n")
+        print("Largest differences:")
         for i in sorted(range(len(scores)), key=lambda i: -diferencas[i])[:5]:
             print(f"  {linhas[i]['transaction_ts']}  {linhas[i]['category']:<14} "
-                  f"rótulo {linhas[i]['is_fraud']}  bq {referencia[i]:.6f}  local {scores[i]:.6f}")
+                  f"label {linhas[i]['is_fraud']}  bq {referencia[i]:.6f}  local {scores[i]:.6f}")
 
         tempos = []
         for transacao in transacoes:
             inicio = time.perf_counter()
             modelo.pontuar([transacao])
             tempos.append((time.perf_counter() - inicio) * 1000)
-        print("\nLatência da inferência, uma transação por vez, sem HTTP:")
-        print(f"  primeira {tempos[0]:.1f} ms · mediana {statistics.median(tempos[1:]):.1f} ms · "
-              f"pior {max(tempos[1:]):.1f} ms")
+        print("\nInference latency, one transaction at a time, without HTTP:")
+        print(f"  first {tempos[0]:.1f} ms · median {statistics.median(tempos[1:]):.1f} ms · "
+              f"worst {max(tempos[1:]):.1f} ms")
 
     print()
     for descricao, ok in verificacoes.items():
-        print(f"  [{'ok' if ok else 'FALHOU'}] {descricao}")
+        print(f"  [{'ok' if ok else 'FAILED'}] {descricao}")
     aprovado = all(verificacoes.values())
-    print(f"\n{'PARIDADE CONFIRMADA' if aprovado else 'PARIDADE NÃO CONFIRMADA'} · {modelo.versao}")
+    print(f"\n{'PARITY CONFIRMED' if aprovado else 'PARITY NOT CONFIRMED'} · {modelo.versao}")
     return 0 if aprovado else 1
 
 

@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# Confere, de ponta a ponta, se o streaming está processando agora:
-#   gerador (Cloud Run Job) publicando → job do Dataflow em execução →
-#   linhas novas no BigQuery, pontuadas pela API → n8n ligado.
+# Checks, end to end, whether the stream is being processed right now:
+#   generator (Cloud Run Job) publishing → Dataflow job running →
+#   new rows in BigQuery, scored by the API → n8n up.
 #
-# Uso, da raiz do repositório: bash demo/conferir.sh
+# Usage, from the repository root: bash demo/conferir.sh
 set -uo pipefail
 cd "$(dirname "$0")/.."
 source demo/comum.sh
 
-echo "== Gerador (Cloud Run Job fraudflow-gerador)"
-# Última execução: sem horário de término, ainda está publicando.
+echo "== Generator (Cloud Run Job fraudflow-gerador)"
+# Latest execution: with no completion time, it is still publishing.
 gcloud run jobs executions list --job=fraudflow-gerador --project="$PROJECT_ID" --region="$REGION"   --limit=1 --format='csv[no-heading](name,status.completionTime)' 2>/dev/null |
-  awk -F, '{print "  " $1 ": " ($2 == "" ? "RODANDO" : "terminou")}'
+  awk -F, '{print "  " $1 ": " ($2 == "" ? "RUNNING" : "finished")}'
 echo "  cursor: $(gcloud storage cat gs://fraudflow-pdm-gps-data/gerador/cursor.json 2>/dev/null)"
 
 echo "== Dataflow"
@@ -19,10 +19,10 @@ JOB=$(job_ativo)
 if [[ -n "$JOB" ]]; then
   echo "  $JOB: $(estado_do_job "$JOB")"
 else
-  echo "  nenhum job ativo"
+  echo "  no active job"
 fi
 
-echo "== BigQuery: chegadas nos últimos 5 minutos"
+echo "== BigQuery: arrivals in the last 5 minutes"
 bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet --format=pretty "
   SELECT
     (SELECT COUNT(*) FROM \`${PROJECT_ID}.silver.transactions_stream\`
@@ -31,8 +31,8 @@ bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false 
      WHERE processed_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 5 MINUTE)) AS erros_5min,
     (SELECT MAX(processed_at) FROM \`${PROJECT_ID}.silver.transactions_stream\`) AS ultima_chegada"
 
-echo "== BigQuery: pontuação pela API nos últimos 5 minutos"
-# Linha sem decisão = a API não pontuou; o motivo está na tabela de erros.
+echo "== BigQuery: scoring by the API in the last 5 minutes"
+# Row without a decision = the API did not score it; the reason is in the error table.
 bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet --format=pretty "
   SELECT
     IFNULL(decisao, 'SEM SCORE')            AS decisao,
@@ -45,9 +45,9 @@ bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false 
   GROUP BY decisao
   ORDER BY transacoes DESC"
 
-echo "== VM do n8n"
-echo "  fraudflow-n8n: $(gcloud compute instances describe fraudflow-n8n --project="$PROJECT_ID" --zone="$ZONE"   --format='value(status)' 2>/dev/null)   (execuções: bash orquestracao/execucoes.sh)"
+echo "== n8n VM"
+echo "  fraudflow-n8n: $(gcloud compute instances describe fraudflow-n8n --project="$PROJECT_ID" --zone="$ZONE"   --format='value(status)' 2>/dev/null)   (executions: bash orquestracao/execucoes.sh)"
 
-echo "== API principal"
+echo "== Primary API"
 curl -s -o /dev/null -w "  /health → %{http_code} em %{time_total}s\n" --max-time 120 \
   "$(url_do_servico fraudflow-api)/health"

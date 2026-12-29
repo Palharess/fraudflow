@@ -1,9 +1,9 @@
 -- ===========================================================================
--- Avaliacao dos modelos
+-- Model evaluation
 --
--- Com fraude em 0,58% dos casos a acuracia nao e informativa: responder
--- 'nao e fraude' para tudo ja acerta 99,4%. A leitura correta e por recall,
--- precision e F1, com a matriz de confusao ao lado.
+-- With frauds at 0.58% of the cases, accuracy is not informative: always answering
+-- 'not fraud' already scores 99.4%. The right reading is recall, precision and F1,
+-- next to the confusion matrix.
 -- ===========================================================================
 
 SELECT 'v1 · logistica' AS modelo,

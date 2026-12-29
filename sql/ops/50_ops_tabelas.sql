@@ -1,40 +1,40 @@
 -- ===========================================================================
--- 50 · Tabelas da orquestração
+-- 50 · Orchestration tables
 --
--- O n8n automatiza três rotinas: verificar a saúde do sistema, avisar por
--- e-mail as transações barradas e avaliar o modelo uma vez por dia. Cada uma
--- deixa registro aqui:
+-- n8n automates three routines: checking the health of the system, emailing the
+-- flagged transactions and evaluating the model once a day. Each one leaves its
+-- records here:
 --
---   ops.verificacoes_saude        · cada verificação, componente a componente
---   ops.alertas_enviados          · cada transação já avisada, para não avisar
---                                   duas vezes
---   gold.avaliacao_modelo_diaria  · o desempenho do modelo em produção, por dia
+--   ops.verificacoes_saude        · each check, component by component
+--   ops.alertas_enviados          · each transaction already alerted, so that it
+--                                   is not alerted twice
+--   gold.avaliacao_modelo_diaria  · model performance in production, per day
 --
--- bronze.rotulos_holdout guarda só o rótulo de cada transação do fraudTest:
--- o que, na vida real, chega dias depois da transação, com a contestação da
--- compra. A regra do holdout continua valendo: as transações do fraudTest não
--- entram na Bronze nem no treino. Só o par (transaction_id, is_fraud) é
--- carregado, e só a avaliação diária o lê, depois que o modelo já decidiu. A
--- carga é feita por infra/setup_n8n.sh.
+-- bronze.rotulos_holdout holds only the label of each fraudTest transaction: what,
+-- in real life, arrives days after the transaction, through a chargeback. The
+-- holdout rule still applies: fraudTest transactions go neither into Bronze nor
+-- into training. Only the (transaction_id, is_fraud) pair is loaded, and only the
+-- daily evaluation reads it, after the model has decided. The load is done by
+-- infra/setup_n8n.sh.
 -- ===========================================================================
 
 CREATE SCHEMA IF NOT EXISTS `${PROJECT_ID}.ops`
 OPTIONS (
   location    = 'us-central1',
-  description = 'Registros da orquestração (n8n): saúde e alertas enviados'
+  description = 'Orchestration records (n8n): health checks and sent alerts'
 );
 
 CREATE TABLE IF NOT EXISTS `${PROJECT_ID}.ops.verificacoes_saude` (
   verificado_em TIMESTAMP NOT NULL,
-  componente    STRING    NOT NULL OPTIONS (description = 'api, api_contingencia, dataflow ou pontuacao'),
+  componente    STRING    NOT NULL OPTIONS (description = 'api, api_contingencia, dataflow or pontuacao'),
   ok            BOOL      NOT NULL,
   detalhe       STRING,
-  latencia_ms   FLOAT64   OPTIONS (description = 'Tempo da verificação, quando ela é uma chamada HTTP'),
-  execucao_n8n  STRING    OPTIONS (description = 'Id da execução do n8n que verificou')
+  latencia_ms   FLOAT64   OPTIONS (description = 'Duration of the check, when it is an HTTP call'),
+  execucao_n8n  STRING    OPTIONS (description = 'Id of the n8n execution that ran the check')
 )
 PARTITION BY DATE(verificado_em)
 OPTIONS (
-  description               = 'Uma linha por componente a cada verificação de saúde do n8n',
+  description               = 'One row per component for each n8n health check',
   partition_expiration_days = 90
 );
 
@@ -46,35 +46,35 @@ CREATE TABLE IF NOT EXISTS `${PROJECT_ID}.ops.alertas_enviados` (
   execucao_n8n   STRING
 )
 PARTITION BY DATE(enviado_em)
-OPTIONS (description = 'Transações já avisadas por e-mail; evita repetir o aviso');
+OPTIONS (description = 'Transactions already alerted by email; prevents repeated alerts');
 
 CREATE TABLE IF NOT EXISTS `${PROJECT_ID}.gold.avaliacao_modelo_diaria` (
-  dia                  DATE      NOT NULL OPTIONS (description = 'Dia do processamento, no horário de Brasília'),
-  transacoes           INT64     OPTIONS (description = 'Transações únicas que chegaram pelo streaming'),
-  sem_score            INT64     OPTIONS (description = 'Gravadas sem decisão porque a API não respondeu'),
-  com_rotulo           INT64     OPTIONS (description = 'Com rótulo conhecido no holdout'),
+  dia                  DATE      NOT NULL OPTIONS (description = 'Processing day, in Brasília time'),
+  transacoes           INT64     OPTIONS (description = 'Unique transactions received by the stream'),
+  sem_score            INT64     OPTIONS (description = 'Stored without a decision because the API did not answer'),
+  com_rotulo           INT64     OPTIONS (description = 'With a known label in the holdout'),
   fraudes              INT64,
   aprovadas            INT64,
   em_revisao           INT64,
   bloqueadas           INT64,
-  fraudes_barradas     INT64     OPTIONS (description = 'Fraudes que foram para revisão ou bloqueio'),
-  fraudes_aprovadas    INT64     OPTIONS (description = 'Fraudes que passaram direto: o prejuízo'),
-  legitimas_bloqueadas INT64     OPTIONS (description = 'Clientes bons barrados: o atrito'),
-  recall_alerta        FLOAT64   OPTIONS (description = 'Fraudes barradas / fraudes'),
-  precisao_alerta      FLOAT64   OPTIONS (description = 'Fraudes entre as barradas (revisão + bloqueio)'),
-  precisao_bloqueio    FLOAT64   OPTIONS (description = 'Fraudes entre as bloqueadas'),
+  fraudes_barradas     INT64     OPTIONS (description = 'Frauds sent to review or blocked'),
+  fraudes_aprovadas    INT64     OPTIONS (description = 'Frauds that went through: the loss'),
+  legitimas_bloqueadas INT64     OPTIONS (description = 'Good customers blocked: the friction'),
+  recall_alerta        FLOAT64   OPTIONS (description = 'Flagged frauds / frauds'),
+  precisao_alerta      FLOAT64   OPTIONS (description = 'Share of frauds among flagged transactions (review + block)'),
+  precisao_bloqueio    FLOAT64   OPTIONS (description = 'Share of frauds among blocked transactions'),
   valor_fraude_barrado FLOAT64,
   valor_fraude_perdido FLOAT64,
-  latencia_api_p50_ms  FLOAT64   OPTIONS (description = 'Chamada do Dataflow à API, por lote'),
+  latencia_api_p50_ms  FLOAT64   OPTIONS (description = 'Call from Dataflow to the API, per batch'),
   latencia_api_p95_ms  FLOAT64,
-  atraso_p50_s         FLOAT64   OPTIONS (description = 'Da publicação no Pub/Sub até a decisão'),
+  atraso_p50_s         FLOAT64   OPTIONS (description = 'From publishing to Pub/Sub until the decision'),
   atraso_p95_s         FLOAT64,
   calculado_em         TIMESTAMP NOT NULL
 )
-OPTIONS (description = 'Desempenho diário do modelo em produção, medido com os rótulos que chegam depois');
+OPTIONS (description = 'Daily model performance in production, measured with labels that arrive later');
 
 CREATE TABLE IF NOT EXISTS `${PROJECT_ID}.bronze.rotulos_holdout` (
-  transaction_id STRING NOT NULL OPTIONS (description = 'trans_num do fraudTest'),
+  transaction_id STRING NOT NULL OPTIONS (description = 'trans_num from fraudTest'),
   is_fraud       INT64  NOT NULL
 )
-OPTIONS (description = 'Rótulos do fraudTest, que chegam depois da decisão: só para a avaliação diária');
+OPTIONS (description = 'fraudTest labels, which arrive after the decision: for the daily evaluation only');

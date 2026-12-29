@@ -1,4 +1,4 @@
-"""API de pontuação de fraude do FraudFlow."""
+"""FraudFlow fraud scoring API."""
 import os
 import time
 from contextlib import asynccontextmanager
@@ -12,19 +12,19 @@ from .schemas import PedidoLote, Pontuacao, RespostaLote, ResultadoLote, Transac
 
 
 def carregar_modelo():
-    """BACKEND=local (padrão): modelo no container. BACKEND=bigquery: ML.PREDICT."""
+    """BACKEND=local (default): model in the container. BACKEND=bigquery: ML.PREDICT."""
     backend = os.environ.get("BACKEND", "local")
     if backend == "local":
         return ModeloLocal(os.environ.get("MODELO_DIR", "/app/modelo"))
     if backend == "bigquery":
         return ModeloBigQuery(os.environ["PROJECT_ID"])
-    raise ValueError(f"BACKEND desconhecido: {backend!r}")
+    raise ValueError(f"unknown BACKEND: {backend!r}")
 
 
 @asynccontextmanager
 async def lifespan(app):
-    # O modelo é carregado uma vez, antes de o servidor aceitar conexões. No
-    # Cloud Run, a instância só recebe tráfego depois disso.
+    # The model is loaded once, before the server accepts connections. On Cloud
+    # Run, the instance only gets traffic after that.
     app.state.modelo = carregar_modelo()
     app.state.politica = Politica.do_ambiente()
     yield
@@ -56,13 +56,13 @@ def score(transacao: Transacao, request: Request):
 
 
 def _motivo(erro):
-    """Resumo de um erro de validação: 'campo: mensagem; campo: mensagem'."""
+    """Summary of a validation error: 'field: message; field: message'."""
     return "; ".join(f"{'.'.join(map(str, e['loc'])) or 'transacao'}: {e['msg']}" for e in erro.errors())
 
 
 @app.post("/v1/score/lote", response_model=RespostaLote)
 def score_lote(pedido: PedidoLote, request: Request):
-    """Pontua várias transações com uma única chamada ao modelo."""
+    """Scores several transactions with a single call to the model."""
     modelo, politica = request.app.state.modelo, request.app.state.politica
     inicio = time.perf_counter()
 

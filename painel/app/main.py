@@ -1,15 +1,15 @@
-"""Painel do FraudFlow: as transações do streaming em tempo real e um botão que
-manda uma fraude de verdade pelo pipeline.
+"""FraudFlow dashboard: streaming transactions in real time, and a button that
+sends an actual fraud through the pipeline.
 
-A página (estatico/) consulta /api/painel a cada poucos segundos. Tudo vem das
-views da Gold (sql/ops/51_gold_stream.sql) e dos registros do n8n: o painel só
-lê, com uma exceção, o botão.
+The page (estatico/) polls /api/painel every few seconds. Everything comes from
+the Gold views (sql/ops/51_gold_stream.sql) and from the n8n records: the
+dashboard only reads, with one exception, the button.
 
-O botão "Enviar fraude" sorteia uma fraude confirmada (rótulo do holdout) que já
-passou pelo streaming, de preferência uma que o modelo bloqueou, e a publica de
-novo no Pub/Sub com um id novo (demo-...). Ela percorre o caminho inteiro:
-Dataflow, API de fraude, BigQuery e o e-mail de alerta do n8n. A página
-acompanha cada etapa por /api/transacao/{id}.
+The "Send fraud" button picks a confirmed fraud (holdout label) that has already
+been through the stream, preferring one the model blocked, and publishes it to
+Pub/Sub again under a new id (demo-...). It goes all the way: Dataflow, fraud API,
+BigQuery and the n8n alert email. The page follows each stage through
+/api/transacao/{id}.
 """
 import json
 import os
@@ -41,9 +41,9 @@ SELECT * FROM `{PROJETO}.gold.vw_stream_por_minuto`
 WHERE minuto >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL @minutos MINUTE)
 ORDER BY minuto"""
 
-# As 50 últimas barradas (REVISAR e BLOQUEAR) e as 50 últimas das demais, numa
-# leitura só. A 5 transações/s, as 50 últimas no geral cobrem 10 segundos e
-# quase nunca teriam uma barrada; assim a janela inteira de barradas aparece.
+# The latest 50 flagged transactions (REVISAR and BLOQUEAR) and the latest 50 of the
+# rest, in a single read. At 5 transactions/s, the latest 50 overall cover 10 seconds
+# and would almost never include a flagged one; this way the whole window shows up.
 RECENTES = f"""
 SELECT transaction_id, decisao, fraud_score, amount, category, merchant_name, customer_state,
        RIGHT(card_id, 4) AS cartao_final, transaction_ts, processed_at, latencia_api_ms, atraso_s
@@ -55,7 +55,7 @@ QUALIFY ROW_NUMBER() OVER (
         ) <= 50
 ORDER BY processed_at DESC"""
 
-# Uma transação e, se o n8n já avisou, quando foi o e-mail.
+# One transaction and, if n8n has already sent the alert, when the email went out.
 TRANSACAO = f"""
 SELECT d.transaction_id, d.decisao, d.fraud_score, d.modelo, d.amount, d.category, d.merchant_name,
        d.published_at, d.processed_at, d.scored_at, d.latencia_api_ms, d.atraso_s,
@@ -65,7 +65,7 @@ LEFT JOIN `{PROJETO}.ops.alertas_enviados` AS e USING (transaction_id)
 WHERE d.transaction_id = @id
 LIMIT 1"""
 
-# Uma fraude confirmada que já passou pelo streaming; primeiro as bloqueadas.
+# A confirmed fraud that has already been through the stream; blocked ones first.
 FRAUDE = f"""
 SELECT s.*
 FROM `{PROJETO}.silver.transactions_stream` AS s
@@ -88,14 +88,14 @@ async def ciclo_de_vida(app):
     app.state.paralelo.shutdown()
 
 
-app = FastAPI(title="FraudFlow · painel", version="1.0", lifespan=ciclo_de_vida)
+app = FastAPI(title="FraudFlow · dashboard", version="1.0", lifespan=ciclo_de_vida)
 app.mount("/estatico", StaticFiles(directory=ESTATICO), name="estatico")
 
 
 @app.middleware("http")
 async def sem_cache_velho(request, chamar):
-    # A página e seus arquivos são revalidados a cada carga (ETag): depois de um
-    # deploy, ninguém fica com o CSS ou o JavaScript da versão anterior.
+    # The page and its files are revalidated on every load (ETag): after a deploy, nobody
+    # is left with the CSS or JavaScript of the previous version.
     resposta = await chamar(request)
     if request.url.path == "/" or request.url.path.startswith("/estatico/"):
         resposta.headers["Cache-Control"] = "no-cache"
@@ -114,8 +114,8 @@ def _serializavel(linha):
 
 
 def _limiares():
-    """Os limiares da decisão, lidos do /health da API de fraude a cada 5 min.
-    Sem resposta da API, o painel segue sem eles (a página não desenha as faixas)."""
+    """Decision thresholds, read from the fraud API /health every 5 min.
+    If the API does not answer, the dashboard works without them (the page skips the bands)."""
     cache = app.state.limiares
     if API_URL and time.monotonic() - cache["lido_em"] > 300:
         try:
@@ -139,7 +139,7 @@ def saude():
 
 @app.get("/api/painel")
 def painel(minutos: int = Query(30, ge=5, le=180)):
-    # As duas consultas em paralelo: a página espera a mais lenta, não a soma.
+    # Both queries in parallel: the page waits for the slower one, not for the sum.
     por_minuto = app.state.paralelo.submit(_consultar, POR_MINUTO, minutos=minutos)
     recentes = app.state.paralelo.submit(_consultar, RECENTES, minutos=minutos)
     return {
@@ -153,27 +153,27 @@ def painel(minutos: int = Query(30, ge=5, le=180)):
 @app.get("/api/transacao/{transaction_id}")
 def transacao(transaction_id: str):
     if not ID_VALIDO.match(transaction_id):
-        raise HTTPException(422, "id de transação inválido")
+        raise HTTPException(422, "invalid transaction id")
     linhas = _consultar(TRANSACAO, id=transaction_id)
     return {"encontrada": bool(linhas), **(linhas[0] if linhas else {})}
 
 
 @app.post("/api/fraude")
 def enviar_fraude():
-    # Um envio por vez: o botão é para demonstração, não um gerador.
+    # One at a time: the button is for demonstration, not a generator.
     with app.state.trava_envio:
         espera = INTERVALO_ENVIO_S - (time.monotonic() - app.state.ultimo_envio)
         if espera > 0:
-            raise HTTPException(429, f"Aguarde {espera:.0f} s para enviar outra fraude.")
+            raise HTTPException(429, f"Wait {espera:.0f} s before sending another fraud.")
         app.state.ultimo_envio = time.monotonic()
 
     linhas = list(app.state.bq.query_and_wait(FRAUDE))
     if not linhas:
-        raise HTTPException(409, "Ainda não há fraude confirmada no streaming para reenviar.")
+        raise HTTPException(409, "There is no confirmed fraud in the stream to send yet.")
     s = linhas[0]
     novo_id = f"demo-{uuid.uuid4().hex[:24]}"
-    # O evento volta ao formato do gerador: nomes e texto do CSV de origem. O
-    # horário da transação é o original: dele saem hora e período do modelo.
+    # The event goes back to the generator format: source CSV names and text values. The
+    # transaction time is the original one: the model derives hour and period from it.
     evento = {
         "trans_num": novo_id,
         "trans_date_trans_time": s["transaction_ts"].strftime("%Y-%m-%d %H:%M:%S"),

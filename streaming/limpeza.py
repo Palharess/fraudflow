@@ -1,20 +1,20 @@
-"""Limpeza do evento de transação: as mesmas regras da camada Silver.
+"""Cleaning of the transaction event: the same rules as the Silver layer.
 
-Python puro, sem o Beam: o pipeline usa estas funções, e os testes rodam sem
-nenhuma dependência.
+Plain Python, without Beam: the pipeline uses these functions, and tests run
+with no dependencies.
 
-O evento chega como o gerador o publica: os campos do CSV de origem, com os
-nomes originais e os valores em texto. Daqui sai uma linha da
-silver.transactions_stream, com nomes canônicos e tipos do BigQuery. A única
-regra da Silver que não se aplica é is_fraud IN (0, 1): o evento não traz
-rótulo.
+The event arrives as the generator publishes it: the source CSV fields, with
+their original names and text values. The output is a row of
+silver.transactions_stream, with canonical names and BigQuery types. The only
+Silver rule that does not apply is is_fraud IN (0, 1): the event carries no
+label.
 """
 import json
 import math
 import re
 from datetime import datetime, timezone
 
-# Campos que o evento precisa trazer, com os nomes do CSV de origem.
+# Fields the event must contain, with the source CSV names.
 OBRIGATORIOS = (
     "trans_num", "trans_date_trans_time", "cc_num", "merchant", "category",
     "amt", "lat", "long", "state", "city_pop", "dob", "merch_lat", "merch_long",
@@ -22,7 +22,7 @@ OBRIGATORIOS = (
 
 
 class EventoInvalido(ValueError):
-    """O motivo é um código curto, gravado na tabela de erros."""
+    """The reason is a short code, stored in the error table."""
 
 
 def _numero(evento, campo, tipo=float):
@@ -30,7 +30,7 @@ def _numero(evento, campo, tipo=float):
         valor = tipo(evento[campo])
     except (TypeError, ValueError, OverflowError):
         raise EventoInvalido(f"tipo_invalido:{campo}") from None
-    # "inf" e "nan" viram float sem erro, e infinito passaria em "valor > 0".
+    # "inf" and "nan" convert to float without an error, and infinity would pass "value > 0".
     if not math.isfinite(valor):
         raise EventoInvalido(f"tipo_invalido:{campo}")
     return valor
@@ -44,9 +44,9 @@ def _data_hora(texto, formato, campo):
 
 
 def limpar(bruto):
-    """Converte o evento cru (bytes ou texto JSON) numa linha canônica.
+    """Converts the raw event (JSON as bytes or text) into a canonical row.
 
-    Levanta EventoInvalido com o motivo quando o evento não passa nas regras.
+    Raises EventoInvalido with the reason when the event breaks a rule.
     """
     try:
         evento = json.loads(bruto)
@@ -59,8 +59,8 @@ def limpar(bruto):
     if ausentes:
         raise EventoInvalido("campo_ausente:" + ",".join(ausentes))
 
-    # O horário é o da transação, como na Silver: é dele que saem hour,
-    # is_night e age no modelo. O horário de processamento fica à parte.
+    # This is the transaction time, as in Silver: the model derives hour, is_night
+    # and age from it. Processing time is kept in its own column.
     transaction_ts = _data_hora(evento["trans_date_trans_time"], "%Y-%m-%d %H:%M:%S",
                                 "trans_date_trans_time").replace(tzinfo=timezone.utc)
     customer_dob = _data_hora(evento["dob"], "%Y-%m-%d", "dob").date()
@@ -71,8 +71,8 @@ def limpar(bruto):
         "transaction_ts": transaction_ts,
         "amount":         _numero(evento, "amt"),
         "category":       str(evento["category"]),
-        # O prefixo fraud_ é artefato do gerador do dataset, inclusive em
-        # transações legítimas. A Silver remove, aqui também.
+        # The fraud_ prefix is an artifact of the dataset simulator, present even in
+        # legitimate transactions. Silver removes it, and so does this.
         "merchant_name":  re.sub(r"^fraud_", "", str(evento["merchant"])),
         "customer_dob":   customer_dob,
         "customer_lat":   _numero(evento, "lat"),
@@ -83,7 +83,7 @@ def limpar(bruto):
         "merchant_long":  _numero(evento, "merch_long"),
     }
 
-    # Regras de validade da Silver (sql/silver/10_silver_transactions.sql).
+    # Silver validity rules (sql/silver/10_silver_transactions.sql).
     if not linha["amount"] > 0:
         raise EventoInvalido("valor_nao_positivo")
     if not customer_dob < transaction_ts.date():
@@ -98,7 +98,7 @@ def limpar(bruto):
 
 
 def _publicado_em(texto):
-    """Horário em que o gerador publicou. Metadado: se vier torto, fica nulo."""
+    """When the generator published the event. Metadata: null if malformed."""
     try:
         return datetime.fromisoformat(texto).astimezone(timezone.utc)
     except (TypeError, ValueError):
@@ -110,7 +110,7 @@ def timestamp_bq(valor):
 
 
 def para_bigquery(linha, processed_at, message_id):
-    """Linha da silver.transactions_stream no formato de inserção do BigQuery."""
+    """Row of silver.transactions_stream in the BigQuery insert format."""
     return {
         **linha,
         "transaction_ts":    timestamp_bq(linha["transaction_ts"]),
@@ -122,10 +122,10 @@ def para_bigquery(linha, processed_at, message_id):
 
 
 def erro_para_bigquery(motivo, bruto, processed_at, message_id, transaction_id=None):
-    """Linha da silver.transactions_stream_errors.
+    """Row of silver.transactions_stream_errors.
 
-    O id vem do próprio evento; se ele não for JSON legível, do atributo da
-    mensagem, passado em transaction_id.
+    The id comes from the event itself; if it is not readable JSON, from the
+    message attribute, passed in transaction_id.
     """
     texto = bruto.decode("utf-8", errors="replace") if isinstance(bruto, bytes) else str(bruto)
     try:

@@ -1,19 +1,19 @@
-"""Pipeline de streaming do FraudFlow: Pub/Sub → limpeza → API de fraude → BigQuery.
+"""FraudFlow streaming pipeline: Pub/Sub → cleaning → fraud API → BigQuery.
 
     Pub/Sub (transactions)
-        → LimparEventos: tipagem, nomes canônicos, regras da Silver
-            → inválidos → silver.transactions_stream_errors (com o motivo)
-        → PontuarNaAPI: lotes de transações → POST /v1/score/lote no Cloud Run
-            → fraud_score, decisão e modelo anexados a cada transação
+        → LimparEventos: typing, canonical names, Silver rules
+            → invalid → silver.transactions_stream_errors (with the reason)
+        → PontuarNaAPI: batches of transactions → POST /v1/score/lote on Cloud Run
+            → fraud_score, decision and model attached to each transaction
         → silver.transactions_stream
 
-Se a API recusar uma transação, ou seguir fora depois das retentativas, a
-transação é gravada mesmo assim, sem score, e o motivo vai para a tabela de
-erros. Uma falha de gravação no BigQuery também vai para a tabela de erros, em
-vez de travar o pipeline. As regras de limpeza ficam em limpeza.py, e a chamada
-à API, em pontuacao.py.
+If the API rejects a transaction, or is still down after the retries, the
+transaction is stored anyway, without a score, and the reason goes to the error
+table. A BigQuery write failure also goes to the error table instead of blocking
+the pipeline. The cleaning rules are in limpeza.py and the API call is in
+pontuacao.py.
 
-Execução: streaming/run.sh (local com DirectRunner ou no Dataflow).
+To run: streaming/run.sh (locally with the DirectRunner, or on Dataflow).
 """
 import argparse
 import json
@@ -53,14 +53,14 @@ class _Limpar(beam.DoFn):
 
 
 class LimparEventos(beam.PTransform):
-    """Separa as mensagens do Pub/Sub em linhas válidas e erros."""
+    """Splits Pub/Sub messages into valid rows and errors."""
 
     def expand(self, mensagens):
         return mensagens | beam.ParDo(_Limpar()).with_outputs(ERROS, main="validos")
 
 
 class _Pontuar(beam.DoFn):
-    """Recebe um lote de linhas e devolve cada linha com o resultado da API."""
+    """Takes a batch of rows and returns each row with the API result."""
 
     def __init__(self, url_api):
         self.url_api = url_api
@@ -70,7 +70,7 @@ class _Pontuar(beam.DoFn):
         self.latencia = Metrics.distribution("api", "latencia_lote_ms")
 
     def setup(self):
-        # Uma sessão por worker, reaproveitada por todos os lotes.
+        # One session per worker, reused by every batch.
         self.cliente = pontuacao.ClienteAPI(self.url_api)
 
     def teardown(self):
@@ -82,9 +82,9 @@ class _Pontuar(beam.DoFn):
         try:
             resultados, modelo, latencia_ms = self.cliente.pontuar(lote)
         except Exception as erro:
-            # A API seguiu fora depois das retentativas: grava sem score.
+            # The API was still down after the retries: store without a score.
             self.sem_resposta.inc(len(lote))
-            logging.warning("API indisponível para um lote de %d: %s", len(lote), erro)
+            logging.warning("API unavailable for a batch of %d: %s", len(lote), erro)
             for linha in lote:
                 yield {**linha, **pontuacao.SEM_SCORE}
                 yield beam.pvalue.TaggedOutput(ERROS, limpeza.erro_para_bigquery(
@@ -105,7 +105,7 @@ class _Pontuar(beam.DoFn):
 
 
 class PontuarNaAPI(beam.PTransform):
-    """Agrupa as transações em lotes e pontua cada lote numa chamada à API."""
+    """Groups transactions into batches and scores each batch in one API call."""
 
     def __init__(self, url_api):
         super().__init__()
@@ -118,7 +118,7 @@ class PontuarNaAPI(beam.PTransform):
 
 
 def _falha_de_gravacao(falha):
-    """Linha recusada pelo BigQuery: (tabela, linha, erros)."""
+    """Row rejected by BigQuery: (table, row, errors)."""
     _, linha, erros = falha
     motivo = erros[0].get("reason", "desconhecido") if erros else "desconhecido"
     return limpeza.erro_para_bigquery(
@@ -130,7 +130,7 @@ def _gravar(tabela):
     return WriteToBigQuery(
         tabela,
         method=WriteToBigQuery.Method.STREAMING_INSERTS,
-        create_disposition=BigQueryDisposition.CREATE_NEVER,   # tabelas criadas pelo sql/stream/
+        create_disposition=BigQueryDisposition.CREATE_NEVER,   # tables are created by sql/stream/
         write_disposition=BigQueryDisposition.WRITE_APPEND,
         insert_retry_strategy=RetryStrategy.RETRY_ON_TRANSIENT_ERROR,
     )
@@ -139,10 +139,10 @@ def _gravar(tabela):
 def run(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--subscription", required=True,
-                        help="projects/PROJETO/subscriptions/ASSINATURA")
-    parser.add_argument("--tabela", required=True, help="PROJETO:silver.transactions_stream")
-    parser.add_argument("--tabela_erros", required=True, help="PROJETO:silver.transactions_stream_errors")
-    parser.add_argument("--api_url", required=True, help="URL base da API de pontuação no Cloud Run")
+                        help="projects/PROJECT/subscriptions/SUBSCRIPTION")
+    parser.add_argument("--tabela", required=True, help="PROJECT:silver.transactions_stream")
+    parser.add_argument("--tabela_erros", required=True, help="PROJECT:silver.transactions_stream_errors")
+    parser.add_argument("--api_url", required=True, help="Base URL of the scoring API on Cloud Run")
     args, beam_args = parser.parse_known_args(argv)
 
     opcoes = PipelineOptions(beam_args, streaming=True, save_main_session=True)
@@ -152,9 +152,9 @@ def run(argv=None):
         mensagens = p | "Ler do Pub/Sub" >> beam.io.ReadFromPubSub(
             subscription=args.subscription,
             with_attributes=True,
-            # O Pub/Sub entrega cada mensagem pelo menos uma vez. No Dataflow,
-            # o atributo transaction_id descarta reenvios da mesma transação.
-            # O DirectRunner não implementa essa opção.
+            # Pub/Sub delivers each message at least once. On Dataflow, the
+            # transaction_id attribute drops repeats of the same transaction.
+            # The DirectRunner does not implement this option.
             id_label="transaction_id" if no_dataflow else None,
         )
         limpas = mensagens | "Limpar eventos" >> LimparEventos()

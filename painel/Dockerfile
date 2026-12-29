@@ -1,4 +1,4 @@
-# Painel web do FraudFlow no Cloud Run.
+# FraudFlow web dashboard on Cloud Run.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

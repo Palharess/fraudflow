@@ -70,9 +70,9 @@ answering "not fraud" would score 99.4%.
 
 ![Dashboard following one fraud through the pipeline](docs/img/dashboard.png)
 
-*The dashboard (UI in Portuguese). The red button republishes a confirmed fraud from
-the test set under a new id and follows it through every stage: published, processed,
-scored, stored, alerted.*
+*The dashboard, captured before its interface was translated to English. The red button
+republishes a confirmed fraud from the test set under a new id and follows it through every
+stage: published, processed, scored, stored, alerted.*
 
 ---
 
@@ -158,8 +158,9 @@ as a fallback; at 613 ms against 51 ms per request it is about 12 times slower.
 
 ## Repository layout
 
-Documentation is in English. Code identifiers, comments, notebooks and the dashboard
-are in Portuguese; the glossary below covers the names you will meet most.
+Documentation, comments, notebooks and the dashboard are in English. Identifiers, table
+names and the n8n workflows are in Portuguese, because deployed components refer to each
+other by those names; the glossary below covers the ones you will meet most.
 
 | Path | Contents |
 |---|---|

@@ -15,7 +15,7 @@ L, A = 1320, 670
 TINTA, CINZA = "#1f2933", "#52606d"
 TITULO = "FraudFlow · system architecture"
 
-# Faixas: (x, y, w, h, título, cor de fundo, cor do título)
+# Bands: (x, y, w, h, title, background color, title color)
 FAIXAS = [
     (15, 40, 1050, 150, "BATCH LAYER · historical data and model training", "#e8f0fe", "#1a56db"),
     (15, 205, 1050, 245, "STREAMING LAYER · real-time scoring", "#e6f6ec", "#0e7a3d"),
@@ -23,7 +23,7 @@ FAIXAS = [
     (15, 470, 1050, 185, "ORCHESTRATION · n8n on a Compute Engine VM", "#f3e8fd", "#7e22ce"),
 ]
 
-# Caixas: nome → (x, y, w, h, linha 1, linha 2, destaque)
+# Boxes: name → (x, y, w, h, line 1, line 2, highlighted)
 CAIXAS = {
     "raw":      (30, 95, 175, 62, "Cloud Storage", "raw/train/fraudTrain.csv", False),
     "bronze":   (240, 95, 175, 62, "bronze.transactions", "load job · raw strings", False),
@@ -55,7 +55,7 @@ def lado(nome, onde):
     return {"e": (x, y + h / 2), "d": (x + w, y + h / 2), "c": (x + w / 2, y), "b": (x + w / 2, y + h)}[onde]
 
 
-# Setas: (pontos, rótulo, posição do rótulo, tracejada)
+# Arrows: (points, label, label position, dashed)
 SETAS = [
     ([lado("raw", "d"), lado("bronze", "e")], "", None, False),
     ([lado("bronze", "d"), lado("silver", "e")], "", None, False),
@@ -109,7 +109,7 @@ svg.append("</svg>")
 (SAIDA / "architecture.svg").write_text("\n".join(svg), encoding="utf-8")
 
 # ------------------------------------------------------------------ PNG
-E = 2  # escala, para a imagem ficar nítida no PDF
+E = 2  # scale, to keep the image sharp
 img = Image.new("RGB", (L * E, A * E), "white")
 d = ImageDraw.Draw(img)
 FONTES = {False: ["C:/Windows/Fonts/arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"],

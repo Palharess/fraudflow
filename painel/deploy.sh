@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Publica o painel web no Cloud Run (fraudflow-painel).
+# Deploys the web dashboard to Cloud Run (fraudflow-painel).
 #
-# O serviço é privado (--no-allow-unauthenticated): o botão "Enviar fraude"
-# publica no Pub/Sub, então o painel não fica aberto na internet. O acesso é
-# pelo proxy do gcloud, que autentica com a sua conta:
+# The service is private (--no-allow-unauthenticated): the "Send fraud" button
+# publishes to Pub/Sub, so the dashboard is not open to the internet. Access is
+# through the gcloud proxy, which authenticates with your account:
 #   gcloud run services proxy fraudflow-painel --region=us-central1 --port=8080
-# e, no Cloud Shell, Visualização na Web → porta 8080.
+# and, in Cloud Shell, Web Preview → port 8080.
 #
-# Uso, da raiz do repositório: bash painel/deploy.sh
+# Usage, from the repository root: bash painel/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -19,33 +19,33 @@ TOPICO="transactions"
 CONTA="${SERVICO}@${PROJECT_ID}.iam.gserviceaccount.com"
 IMAGEM="${REGION}-docker.pkg.dev/${PROJECT_ID}/${REPOSITORIO}/${SERVICO}:$(date +%Y%m%d-%H%M%S)"
 
-# Uma conta recém-criada leva alguns segundos para valer no IAM: a primeira
-# concessão de papel é repetida até ela ser reconhecida.
+# A newly created account takes a few seconds to be valid in IAM: the first role
+# grant is retried until the account is recognized.
 tentar() {
   for _ in 1 2 3 4 5 6; do
     "$@" 2>/dev/null && return 0
-    echo "  esperando a conta de serviço valer no IAM..."
+    echo "  waiting for the service account to be valid in IAM..."
     sleep 10
   done
   "$@"
 }
 
-echo "== Conta de serviço do painel"
+echo "== Dashboard service account"
 gcloud iam service-accounts describe "$CONTA" --project="$PROJECT_ID" >/dev/null 2>&1 ||
   gcloud iam service-accounts create "$SERVICO" --display-name="FraudFlow painel" --project="$PROJECT_ID"
-# Rodar consultas; o acesso aos dados vem por dataset e tabela, no script 54.
+# Run queries; data access is granted per dataset and table, in script 54.
 tentar gcloud projects add-iam-policy-binding "$PROJECT_ID" \
   --member="serviceAccount:${CONTA}" --role=roles/bigquery.jobUser --condition=None --quiet >/dev/null
-# Publicar só no tópico das transações (o botão "Enviar fraude").
+# Publish only to the transactions topic (the "Send fraud" button).
 gcloud pubsub topics add-iam-policy-binding "$TOPICO" --project="$PROJECT_ID" \
   --member="serviceAccount:${CONTA}" --role=roles/pubsub.publisher --quiet >/dev/null
 
-echo "== BigQuery: leitura"
+echo "== BigQuery: read access"
 sed -e "s/\${PROJECT_ID}/${PROJECT_ID}/g" -e "s/\${CONTA_PAINEL}/${CONTA}/g" ../sql/ops/54_permissoes_painel.sql |
   bq --project_id="$PROJECT_ID" --location="$REGION" query --use_legacy_sql=false --quiet ||
-  { echo "  ERRO nas permissões do BigQuery (mensagem do bq acima)"; exit 1; }
+  { echo "  ERROR in the BigQuery permissions (bq message above)"; exit 1; }
 
-echo "== Imagem $IMAGEM"
+echo "== Image $IMAGEM"
 gcloud builds submit . --project="$PROJECT_ID" --tag="$IMAGEM"
 
 echo "== Cloud Run"
@@ -59,6 +59,6 @@ gcloud run deploy "$SERVICO" --project="$PROJECT_ID" --region="$REGION" \
   --cpu=1 --memory=512Mi --concurrency=20 --min-instances=0 --max-instances=2
 
 echo
-echo "Pronto. Para abrir o painel:"
+echo "Done. To open the dashboard:"
 echo "  gcloud run services proxy $SERVICO --region=$REGION --port=8080"
-echo "e, no Cloud Shell, Visualização na Web → Visualizar na porta 8080."
+echo "and, in Cloud Shell, Web Preview → Preview on port 8080."

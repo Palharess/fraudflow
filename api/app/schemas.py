@@ -1,11 +1,11 @@
-"""Contrato da API: o que entra e o que sai."""
+"""API contract: what goes in and what comes out."""
 from datetime import date, datetime, timezone
 from typing import Any, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
-# As 14 categorias que o modelo conhece. Uma categoria nova não daria erro no
-# modelo, só seria tratada como ausente; aqui ela é recusada com 422.
+# The 14 categories the model knows. A new category would not raise an error in
+# the model, it would just be treated as missing; here it is rejected with a 422.
 Categoria = Literal[
     "entertainment", "food_dining", "gas_transport", "grocery_net",
     "grocery_pos", "health_fitness", "home", "kids_pets", "misc_net",
@@ -14,10 +14,10 @@ Categoria = Literal[
 
 
 class Transacao(BaseModel):
-    """Os nove campos do modelo, com as mesmas regras de validade da Silver."""
+    """The nine model fields, with the same validity rules as the Silver layer."""
 
-    transaction_id: Optional[str] = Field(None, description="Só para rastreabilidade; não entra no modelo.")
-    transaction_ts: datetime = Field(description="Horário da transação. Sem fuso, é lido como UTC.")
+    transaction_id: Optional[str] = Field(None, description="For traceability only; not a model input.")
+    transaction_ts: datetime = Field(description="Transaction time. Read as UTC if it has no time zone.")
     customer_dob: date
     customer_lat: float = Field(ge=-90, le=90)
     customer_long: float = Field(ge=-180, le=180)
@@ -32,7 +32,7 @@ class Transacao(BaseModel):
         ts = self.transaction_ts
         dia = (ts.astimezone(timezone.utc) if ts.tzinfo else ts).date()
         if self.customer_dob >= dia:
-            raise ValueError("customer_dob precisa ser anterior à data da transação")
+            raise ValueError("customer_dob must be earlier than the transaction date")
         return self
 
 
@@ -41,18 +41,18 @@ Decisao = Literal["APROVAR", "REVISAR", "BLOQUEAR"]
 
 class Pontuacao(BaseModel):
     transaction_id: Optional[str]
-    fraud_score: float = Field(description="Score do modelo entre 0 e 1. Não é probabilidade calibrada.")
-    decisao: Decisao = Field(description="Faixa do score, pelos limiares de /health.")
+    fraud_score: float = Field(description="Model score between 0 and 1. Not a calibrated probability.")
+    decisao: Decisao = Field(description="Score band, based on the thresholds shown in /health.")
     modelo: str
     backend: str
     latencia_ms: float
 
 
 class PedidoLote(BaseModel):
-    """Várias transações numa requisição só, como o pipeline de streaming envia.
+    """Several transactions in a single request, as the streaming pipeline sends them.
 
-    Cada transação é validada separadamente: uma inválida volta com o motivo em
-    `erro`, sem derrubar as outras.
+    Each transaction is validated separately: an invalid one comes back with the
+    reason in `erro`, without failing the others.
     """
 
     transacoes: list[dict[str, Any]] = Field(min_length=1, max_length=500)
@@ -62,11 +62,11 @@ class ResultadoLote(BaseModel):
     transaction_id: Optional[str]
     fraud_score: Optional[float] = None
     decisao: Optional[Decisao] = None
-    erro: Optional[str] = Field(None, description="Por que esta transação não foi pontuada.")
+    erro: Optional[str] = Field(None, description="Why this transaction was not scored.")
 
 
 class RespostaLote(BaseModel):
-    resultados: list[ResultadoLote] = Field(description="Na mesma ordem das transações enviadas.")
+    resultados: list[ResultadoLote] = Field(description="In the same order as the transactions sent.")
     modelo: str
     backend: str
     latencia_ms: float

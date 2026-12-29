@@ -1,13 +1,13 @@
 -- ===========================================================================
--- 42 · Consultas da demonstração ao vivo
+-- 42 · Exploratory queries on the stream
 --
--- Rodar no console do BigQuery, uma de cada vez, com o gerador e o Dataflow
--- ligados. Substitua ${PROJECT_ID} pelo id do projeto.
+-- Run them in the BigQuery console, one at a time, with the generator and Dataflow
+-- running. Replace ${PROJECT_ID} with the project id.
 -- ===========================================================================
 
 
--- 1. As duas origens lado a lado. Rode duas vezes com alguns segundos de
---    intervalo: a linha stream cresce, a batch fica parada.
+-- 1. Both sources side by side. Run it twice, a few seconds apart: the stream row
+--    grows, the batch row does not.
 SELECT
   origin,
   COUNT(*)            AS transacoes,
@@ -19,8 +19,8 @@ GROUP BY origin
 ORDER BY origin;
 
 
--- 2. A emenda: onde o histórico termina e o tempo real começa, em 21/06/2020.
---    O filtro na data usa a partição das duas tabelas.
+-- 2. The seam: where the history ends and real time begins, on 2020-06-21.
+--    The date filter uses the partition of both tables.
 SELECT
   origin,
   FORMAT_TIMESTAMP('%d/%m/%Y %H:%M:%S', transaction_ts) AS quando,
@@ -33,9 +33,9 @@ WHERE DATE(transaction_ts) = '2020-06-21'
 ORDER BY transaction_ts;
 
 
--- 3. Atraso do pipeline: do momento em que o gerador publicou até o Beam
---    começar a processar o evento (processed_at é marcado antes da gravação
---    no BigQuery), nos eventos dos últimos 10 minutos.
+-- 3. Pipeline delay: from the moment the generator published until Beam started
+--    processing the event (processed_at is set before writing to BigQuery), for
+--    the events of the last 10 minutes.
 SELECT
   COUNT(*)                                                          AS eventos,
   ROUND(AVG(TIMESTAMP_DIFF(processed_at, published_at, MILLISECOND))) AS atraso_medio_ms,
@@ -45,7 +45,7 @@ FROM `${PROJECT_ID}.silver.transactions_stream`
 WHERE processed_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL 10 MINUTE);
 
 
--- 4. O que a limpeza recusou, por motivo, com um exemplo de cada.
+-- 4. What the cleaning step rejected, by reason, with an example of each.
 SELECT
   error_reason,
   COUNT(*)                 AS eventos,
@@ -56,15 +56,15 @@ GROUP BY error_reason
 ORDER BY eventos DESC;
 
 
--- 5. Duplicatas: a tabela física guarda reenvios, a view entrega cada
---    transação uma vez.
+-- 5. Duplicates: the physical table keeps repeats, the view returns each
+--    transaction once.
 SELECT
   (SELECT COUNT(*) FROM `${PROJECT_ID}.silver.transactions_stream`)                  AS linhas_na_tabela,
   (SELECT COUNT(DISTINCT transaction_id) FROM `${PROJECT_ID}.silver.transactions_stream`) AS transacoes_distintas,
   (SELECT COUNT(*) FROM `${PROJECT_ID}.gold.vw_transactions_unified` WHERE origin = 'stream') AS linhas_na_view;
 
 
--- 6. Processamento por minuto: o ritmo em que o stream chega.
+-- 6. Processing per minute: the pace at which the stream arrives.
 SELECT
   TIMESTAMP_TRUNC(processed_at, MINUTE) AS minuto,
   COUNT(*)                              AS eventos
@@ -74,9 +74,9 @@ GROUP BY minuto
 ORDER BY minuto DESC;
 
 
--- 7. As últimas transações que chegaram na Silver de streaming: o horário da
---    compra (2020, o original) ao lado do horário de chegada (agora, no fuso
---    de Brasília). Rode duas vezes: as do topo mudam.
+-- 7. The latest transactions in the streaming Silver table: purchase time (2020, the
+--    original) next to arrival time (now, in Brasília time). Run it twice: the top
+--    rows change.
 SELECT
   FORMAT_TIMESTAMP('%H:%M:%S', processed_at, 'America/Sao_Paulo') AS chegou_as,
   FORMAT_TIMESTAMP('%d/%m/%Y %H:%M', transaction_ts)               AS horario_da_compra,

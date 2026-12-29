@@ -1,5 +1,5 @@
-# API com o modelo exportado do BigQuery ML carregado no próprio container.
-# Antes do build: bash scripts/baixar_modelo.sh (preenche api/modelo/).
+# API with the model exported from BigQuery ML loaded in the container itself.
+# Before building: bash scripts/baixar_modelo.sh (fills api/modelo/).
 FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -18,5 +18,5 @@ COPY modelo/ modelo/
 RUN useradd --create-home api
 USER api
 
-# O Cloud Run informa a porta pela variável PORT.
+# Cloud Run provides the port through the PORT variable.
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

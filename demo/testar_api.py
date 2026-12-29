@@ -1,12 +1,12 @@
-"""Requisições da demonstração ao vivo: uma fraude, uma legítima e uma inválida.
+"""Live API requests: a fraud, a legitimate transaction and an invalid input.
 
-As duas transações vêm da amostra de validação (api/teste/amostra.json, gerada
-por api/scripts/gerar_amostra.sh): transações que o modelo não viu no treino.
-O rótulo real só é mostrado depois da resposta, como na vida real.
+Both transactions come from the validation sample (api/teste/amostra.json, created
+by api/scripts/gerar_amostra.sh): the model was not fitted on them. The true label
+is only shown after the response, as in real life.
 
-Uso, da raiz do repositório:
-    python3 demo/testar_api.py                 # API principal
-    python3 demo/testar_api.py --contingencia  # API de contingência (ML.PREDICT)
+Usage, from the repository root:
+    python3 demo/testar_api.py                 # primary API
+    python3 demo/testar_api.py --contingencia  # fallback API (ML.PREDICT)
 """
 import json
 import sys
@@ -28,25 +28,25 @@ def mostrar(titulo, corpo, url, rotulo=None):
     print("POST /v1/score")
     print(json.dumps(corpo, ensure_ascii=False))
     status, resposta, ms = chamar(f"{url}/v1/score", corpo)
-    print(f"\n← {status} em {ms:.0f} ms (ida e volta, medido aqui)")
+    print(f"\n← {status} in {ms:.0f} ms (round trip, measured here)")
     print(json.dumps(resposta, indent=2, ensure_ascii=False))
     if rotulo is not None:
-        print(f"\nRótulo real, revelado só agora: {'FRAUDE' if str(rotulo) == '1' else 'legítima'}")
+        print(f"\nTrue label, revealed only now: {'FRAUD' if str(rotulo) == '1' else 'legitimate'}")
 
 
 def main():
     url = URLS["contingencia" if "--contingencia" in sys.argv else "principal"]
     if not AMOSTRA.is_file():
-        sys.exit("Falta a amostra: rode antes  bash api/scripts/gerar_amostra.sh")
+        sys.exit("Sample not found: first run  bash api/scripts/gerar_amostra.sh")
     linhas = json.loads(AMOSTRA.read_text())
     fraude = next(l for l in linhas if str(l["is_fraud"]) == "1")
     legitima = next(l for l in linhas if str(l["is_fraud"]) == "0")
 
     print(f"API: {url}")
-    mostrar("1. Uma transação da janela de validação", corpo_de(fraude), url, fraude["is_fraud"])
-    mostrar("2. Outra transação da janela de validação", corpo_de(legitima), url, legitima["is_fraud"])
+    mostrar("1. A transaction from the validation window", corpo_de(fraude), url, fraude["is_fraud"])
+    mostrar("2. Another transaction from the validation window", corpo_de(legitima), url, legitima["is_fraud"])
     invalida = {**corpo_de(legitima), "amount": -5, "category": "crypto"}
-    mostrar("3. Entrada inválida: valor negativo e categoria desconhecida", invalida, url)
+    mostrar("3. Invalid input: negative amount and unknown category", invalida, url)
 
 
 if __name__ == "__main__":

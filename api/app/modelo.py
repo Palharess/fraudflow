@@ -1,46 +1,46 @@
-"""Os dois backends de pontuação da API. Os dois recebem os mesmos nove campos
-e devolvem o mesmo score.
+"""The two scoring backends of the API. Both take the same nine fields and
+return the same score.
 
-ModeloLocal — o principal. A exportação do BigQuery ML traz o TRANSFORM como
-TensorFlow SavedModel (transform/) e o XGBoost (model.bst, com os vocabulários
-em assets/). Aqui as duas peças são encadeadas: os campos crus passam pelo
-TRANSFORM, e as features que ele devolve vão para o preditor XGBoost da
-biblioteca bigquery-ml-utils, mantida pelo Google. Nenhuma feature é calculada
-em Python.
+ModeloLocal: the primary. The BigQuery ML export contains the TRANSFORM as a
+TensorFlow SavedModel (transform/) and the XGBoost model (model.bst, with its
+vocabularies in assets/). The two pieces are chained here: raw fields go through
+the TRANSFORM, and the features it returns go to the XGBoost predictor of
+bigquery-ml-utils, a library maintained by Google. No feature is computed in
+Python.
 
-ModeloBigQuery — a contingência. Consulta o ML.PREDICT do próprio BigQuery:
-mais lento, mas sem TensorFlow e sem artefato no container.
+ModeloBigQuery: the fallback. It queries ML.PREDICT in BigQuery itself: slower,
+but with no TensorFlow and no artifact in the container.
 """
 import json
 import threading
 from datetime import timezone
 from pathlib import Path
 
-# Os nove campos de entrada do modelo, os mesmos da gold.ml_input.
+# The nine input fields of the model, the same ones as in gold.ml_input.
 CAMPOS = (
     "transaction_ts", "customer_dob",
     "customer_lat", "customer_long", "merchant_lat", "merchant_long",
     "amount", "category", "city_pop",
 )
 
-# O TRANSFORM recebe o TIMESTAMP como texto e só aceita o fuso no formato +00.
-# Sem ele, as funções de data recusam a entrada. Confirmado pelo teste de
-# paridade (scripts/paridade.py): mesmas features do ML.TRANSFORM e mesmo
-# score do ML.PREDICT nas 50 transações da amostra.
+# The TRANSFORM takes the TIMESTAMP as text and only accepts the time zone
+# written as +00. Without it, the date functions reject the input. Confirmed by
+# the parity test (scripts/paridade.py): same features as ML.TRANSFORM and same
+# score as ML.PREDICT on the 50 sample transactions.
 FORMATO_TS = "%Y-%m-%d %H:%M:%S+00"
 
 
 def _score_da_classe_1(probabilidades):
-    """Probabilidade da classe '1' numa lista de {label, prob} do BigQuery."""
+    """Probability of class '1' in a BigQuery list of {label, prob}."""
     return next(p["prob"] for p in probabilidades if str(p["label"]) == "1")
 
 
 def _como_vocabulario(valor):
-    """Converte uma feature do TRANSFORM para a forma gravada nos vocabulários.
+    """Converts a TRANSFORM feature to the form stored in the vocabularies.
 
-    O vocabulário exportado guarda BOOL como 'true'/'false'. A biblioteca
-    entregaria True/False ao XGBoost; fora do vocabulário, o valor viraria
-    ausente, e is_night é a feature mais forte do modelo.
+    The exported vocabulary stores BOOL as 'true'/'false'. The library would hand
+    True/False to XGBoost; not being in the vocabulary, the value would be treated
+    as missing, and is_night is the strongest feature in the model.
     """
     if isinstance(valor, bool):
         return "true" if valor else "false"
@@ -53,11 +53,11 @@ class ModeloLocal:
     backend = "modelo-local"
 
     def __init__(self, diretorio, formato_ts=FORMATO_TS):
-        # Importados aqui, e não no topo: o serviço de contingência, que consulta
-        # o ML.PREDICT, não instala nem carrega o TensorFlow.
+        # Imported here rather than at the top: the fallback service, which queries
+        # ML.PREDICT, neither installs nor loads TensorFlow.
         import tensorflow as tf
-        # Importar este módulo registra as operações de data do BigQuery que o
-        # TRANSFORM usa (DATE_DIFF, EXTRACT...).
+        # Importing this module registers the BigQuery date operations used by the
+        # TRANSFORM (DATE_DIFF, EXTRACT...).
         import bigquery_ml_utils.inference.transform_predictor.predictor  # noqa: F401
         from bigquery_ml_utils.inference.xgboost_predictor.predictor import Predictor
 
@@ -71,12 +71,12 @@ class ModeloLocal:
         arquivo_versao = diretorio / "VERSAO"
         self.versao = arquivo_versao.read_text().strip() if arquivo_versao.is_file() else "sem VERSAO"
         self.formato_ts = formato_ts
-        # Uma predição por vez: evita depender da segurança de threads do
-        # TensorFlow e do XGBoost quando o Cloud Run atende requisições em paralelo.
+        # One prediction at a time: avoids relying on the thread safety of TensorFlow
+        # and XGBoost when Cloud Run serves requests in parallel.
         self._trava = threading.Lock()
 
     def entrada(self, transacao):
-        """Converte os campos canônicos para os tipos que o TRANSFORM recebe."""
+        """Converts the canonical fields to the types the TRANSFORM expects."""
         ts = transacao["transaction_ts"]
         if ts.tzinfo is None:
             ts = ts.replace(tzinfo=timezone.utc)
@@ -93,7 +93,7 @@ class ModeloLocal:
         }
 
     def features(self, transacoes):
-        """Roda o TRANSFORM e devolve as features de cada transação."""
+        """Runs the TRANSFORM and returns the features of each transaction."""
         instancias = [self.entrada(t) for t in transacoes]
         colunas = {
             nome: self._tf.constant([i[nome] for i in instancias], spec.dtype)
@@ -107,7 +107,7 @@ class ModeloLocal:
         return linhas
 
     def pontuar(self, transacoes):
-        """fraud_score de cada transação: a probabilidade da classe '1'."""
+        """fraud_score of each transaction: the probability of class '1'."""
         with self._trava:
             saidas = self._xgboost.predict(self.features(transacoes))
         return [self._score(saida) for saida in saidas]
@@ -128,8 +128,8 @@ class ModeloBigQuery:
         referencia = f"{projeto}.{modelo}"
         treinado = self._cliente.get_model(referencia).modified
         self.versao = f"{modelo} · BigQuery ML · treinado em {treinado:%d/%m/%Y %H:%M} UTC"
-        # As transações vão como parâmetro, nunca concatenadas no SQL. O índice
-        # i preserva a ordem da resposta.
+        # Transactions are sent as a parameter, never concatenated into the SQL. The
+        # index i keeps the response in order.
         self._sql = f"""
             SELECT i, predicted_is_fraud_probs AS probs
             FROM ML.PREDICT(MODEL `{referencia}`, (SELECT * FROM UNNEST(@linhas)))

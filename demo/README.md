@@ -40,7 +40,7 @@ gcloud run services proxy fraudflow-painel --region=us-central1 --port=8080
 gcloud compute ssh fraudflow-n8n --zone=us-central1-a --tunnel-through-iap -- -N -L 127.0.0.1:8081:localhost:5678
 ```
 
-In the dashboard, **Enviar fraude** ("send a fraud") pushes a confirmed fraud through the
+In the dashboard, **Send fraud** pushes a confirmed fraud through the
 pipeline and tracks it until the alert email.
 
 Latest scored transactions:

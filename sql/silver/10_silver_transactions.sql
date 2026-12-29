@@ -1,19 +1,19 @@
 -- ===========================================================================
--- Camada Silver — campos canônicos
+-- Silver layer: canonical fields
 --
--- Uma consulta só, executada dentro do BigQuery. 1,3 milhão de linhas são
--- lidas, transformadas e gravadas sem sair de lá: o notebook manda a ordem e
--- recebe a confirmação.
+-- A single query, run inside BigQuery. 1.3 million rows are read, transformed and
+-- written without leaving it: the notebook sends the command and gets the
+-- confirmation.
 --
--- O que acontece:
---   1. tipagem com SAFE_CAST e SAFE.PARSE_* (o que não converte vira NULL)
---   2. resolução do conflito de sete anos entre as duas colunas de tempo
---   3. remoção do prefixo fraud_ dos comerciantes
---   4. descarte contável das linhas inválidas
---   5. deduplicação por trans_num
+-- What happens:
+--   1. typing with SAFE_CAST and SAFE.PARSE_* (what does not convert becomes NULL)
+--   2. resolving the seven-year conflict between the two time columns
+--   3. removing the fraud_ prefix from merchants
+--   4. dropping invalid rows, in a countable way
+--   5. deduplication by trans_num
 --
--- NENHUMA feature de modelo. Distância, idade e período do dia nascem no
--- TRANSFORM do CREATE MODEL, para viajarem junto com o modelo até o Vertex AI.
+-- NO model features. Distance, age and time of day are created in the TRANSFORM of
+-- CREATE MODEL, so that they travel with the model.
 -- ===========================================================================
 
 CREATE OR REPLACE TABLE `${PROJECT_ID}.silver.transactions`
@@ -22,45 +22,45 @@ CLUSTER BY category
 AS
 WITH tipado AS (
   SELECT
-    -- ---- identificação ----
+    -- ---- identification ----
     trans_num                                          AS transaction_id,
     cc_num                                             AS card_id,
 
-    -- ---- tempo ----
-    -- ARMADILHA: trans_date_trans_time diz 2019-2020 e unix_time, na MESMA
-    -- linha, diz 2012-2013 — deslocamento constante de 2557 dias.
-    -- trans_date_trans_time é a única fonte de tempo do projeto, e unix_time
-    -- não é sequer lido aqui.
+    -- ---- time ----
+    -- TRAP: trans_date_trans_time says 2019-2020 and unix_time, on the SAME row,
+    -- says 2012-2013: a constant shift of seven calendar years.
+    -- trans_date_trans_time is the only source of time in the project, and
+    -- unix_time is not even read here.
     SAFE.PARSE_TIMESTAMP('%Y-%m-%d %H:%M:%S',
                          trans_date_trans_time)        AS transaction_ts,
 
-    -- ---- transação ----
+    -- ---- transaction ----
     SAFE_CAST(amt AS FLOAT64)                          AS amount,
     category                                           AS category,
-    -- os 693 comerciantes vêm com o prefixo fraud_, inclusive em transação
-    -- legítima. É artefato do gerador, não vazamento — mas confunde e convida
-    -- a filtro acidental.
+    -- all 693 merchants come with the fraud_ prefix, even in legitimate
+    -- transactions. It is an artifact of the simulator, not leakage, but it is
+    -- confusing and invites accidental filtering.
     REGEXP_REPLACE(merchant, r'^fraud_', '')           AS merchant_name,
 
-    -- ---- perfil do cliente (contexto estático do contrato do evento) ----
+    -- ---- customer profile (static context of the event contract) ----
     SAFE.PARSE_DATE('%Y-%m-%d', dob)                   AS customer_dob,
     SAFE_CAST(lat AS FLOAT64)                          AS customer_lat,
     SAFE_CAST(`long` AS FLOAT64)                       AS customer_long,
     state                                              AS customer_state,
     SAFE_CAST(city_pop AS INT64)                       AS city_pop,
 
-    -- ---- comerciante ----
+    -- ---- merchant ----
     SAFE_CAST(merch_lat AS FLOAT64)                    AS merchant_lat,
     SAFE_CAST(merch_long AS FLOAT64)                   AS merchant_long,
 
-    -- ---- rótulo e linhagem ----
+    -- ---- label and lineage ----
     SAFE_CAST(is_fraud AS INT64)                       AS is_fraud,
     ingestion_timestamp,
     source_file
 
-    -- Ausentes de propósito: unix_time (deslocado sete anos) e first, last,
-    -- street, zip, gender e job — dados pessoais que o projeto decidiu não usar
-    -- para decidir fraude. Não trazê-los torna a escolha verificável.
+    -- Missing on purpose: unix_time (shifted by seven years) and first, last,
+    -- street, zip, gender and job, personal data the project chose not to use to
+    -- decide on fraud. Leaving them out makes that choice verifiable.
   FROM `${PROJECT_ID}.bronze.transactions`
 )
 
@@ -91,7 +91,7 @@ WHERE transaction_ts IS NOT NULL
   AND merchant_lat  BETWEEN  -90 AND  90
   AND merchant_long BETWEEN -180 AND 180
   AND is_fraud IN (0, 1)
--- Uma linha por transação. Em empate, fica a primeira ingerida.
+-- One row per transaction. On a tie, the first ingested one is kept.
 QUALIFY ROW_NUMBER() OVER (
           PARTITION BY transaction_id
           ORDER BY ingestion_timestamp, source_file

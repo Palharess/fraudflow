@@ -2,9 +2,11 @@
 
 Private web page on Cloud Run (`fraudflow-painel`). It shows transactions as they reach
 BigQuery, already scored, and has a button that sends a real fraud through the whole
-pipeline. The interface is in Portuguese.
+pipeline.
 
 ![Dashboard](../docs/img/dashboard.png)
+
+*Captured before the interface was translated to English.*
 
 ## What it shows
 

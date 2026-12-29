@@ -1,18 +1,18 @@
 -- ===========================================================================
--- 52 · Rotinas que o n8n chama
+-- 52 · Routines called by n8n
 --
--- Os workflows do n8n não carregam SQL: chamam estes objetos pelo nome. A
--- regra de negócio fica versionada aqui, e o workflow só orquestra.
+-- The n8n workflows carry no SQL: they call these objects by name. The business
+-- rule is versioned here, and the workflow only orchestrates.
 --
---   ops.vw_saude_streaming   · os números da verificação de saúde, numa linha
---   ops.alertas_pendentes(n) · barradas nos últimos n minutos ainda não avisadas
---   ops.avaliar_dia(dia)     · calcula a avaliação diária do modelo
+--   ops.vw_saude_streaming   · the health check numbers, in one row
+--   ops.alertas_pendentes(n) · flagged in the last n minutes and not alerted yet
+--   ops.avaliar_dia(dia)     · computes the daily model evaluation
 -- ===========================================================================
 
--- Últimos 5 minutos do streaming. Os inválidos sintéticos do gerador
--- (teste-invalido-*) ficam de fora dos erros: eles são esperados.
+-- Last 5 minutes of the stream. The generator's synthetic invalid events
+-- (teste-invalido-*) are left out of the errors: they are expected.
 CREATE OR REPLACE VIEW `${PROJECT_ID}.ops.vw_saude_streaming`
-OPTIONS (description = 'Chegadas, pontuação e erros do streaming nos últimos 5 minutos')
+OPTIONS (description = 'Stream arrivals, scoring and errors in the last 5 minutes')
 AS
 WITH recentes AS (
   SELECT *
@@ -39,10 +39,10 @@ SELECT
   (SELECT COUNTIF(STARTS_WITH(error_reason, 'falha_api')
                OR STARTS_WITH(error_reason, 'api_recusou')) FROM erros)          AS erros_api_5min;
 
--- Janela curta de propósito: se o n8n ficou parado, um alerta de horas atrás
--- não ajuda mais ninguém.
+-- Short window on purpose: if n8n was down, an alert from hours ago no longer
+-- helps anyone.
 CREATE OR REPLACE TABLE FUNCTION `${PROJECT_ID}.ops.alertas_pendentes`(janela_minutos INT64)
-OPTIONS (description = 'Transações barradas nos últimos N minutos que ainda não foram avisadas')
+OPTIONS (description = 'Transactions flagged in the last N minutes and not alerted yet')
 AS
 SELECT a.*
 FROM `${PROJECT_ID}.gold.vw_alertas` AS a
@@ -53,10 +53,10 @@ WHERE a.processed_at >= TIMESTAMP_SUB(CURRENT_TIMESTAMP(), INTERVAL janela_minut
         WHERE e.transaction_id = a.transaction_id
       );
 
--- Junta cada decisão do dia ao rótulo que chegou depois e mede o modelo.
--- Pode rodar de novo para o mesmo dia: a linha do dia é substituída.
+-- Joins each decision of the day to the label that arrived later and measures the
+-- model. Safe to run again for the same day: the row for that day is replaced.
 CREATE OR REPLACE PROCEDURE `${PROJECT_ID}.ops.avaliar_dia`(data_avaliada DATE)
-OPTIONS (description = 'Recalcula gold.avaliacao_modelo_diaria para um dia de processamento')
+OPTIONS (description = 'Recomputes gold.avaliacao_modelo_diaria for one processing day')
 BEGIN
   CREATE TEMP TABLE resultado AS
   WITH decididas AS (
@@ -68,7 +68,7 @@ BEGIN
       USING (transaction_id)
     WHERE DATE(s.processed_at, 'America/Sao_Paulo') = data_avaliada
   )
-  -- Mesma ordem das colunas da tabela de destino.
+  -- Same column order as the target table.
   SELECT
     data_avaliada                                                       AS dia,
     COUNT(*)                                                            AS transacoes,

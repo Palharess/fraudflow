@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Últimas execuções do n8n da VM: workflow, como começou, resultado e duração.
-# Lê direto o banco do n8n (SQLite) dentro do contêiner, sem abrir a interface.
+# Latest n8n executions on the VM: workflow, how it started, result and duration.
+# Reads the n8n database (SQLite) inside the container, without opening the UI.
 #
-# Uso, da raiz do repositório:
-#   bash orquestracao/execucoes.sh        # últimas 15
-#   bash orquestracao/execucoes.sh 40     # últimas 40
+# Usage, from the repository root:
+#   bash orquestracao/execucoes.sh        # latest 15
+#   bash orquestracao/execucoes.sh 40     # latest 40
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source orquestracao/comum.sh

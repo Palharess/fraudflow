@@ -1,13 +1,12 @@
 -- ===========================================================================
--- Camada Bronze - materializacao com metadados de governanca
+-- Bronze layer: materialization with governance metadata
 --
--- A carga do CSV cru (GCS -> bronze.transactions_stg) e um LOAD JOB do
--- BigQuery, gratuito e sem SQL, disparado pelo notebook 01. Este script e o
--- passo seguinte: acrescenta ingestion_timestamp e source_file, que registram
--- de qual arquivo cada linha veio.
+-- The raw CSV load (GCS -> bronze.transactions_stg) is a BigQuery LOAD JOB, free
+-- and without SQL, started by notebook 01. This script is the next step: it adds
+-- ingestion_timestamp and source_file, which record the file each row came from.
 --
--- SEM particionamento, de proposito: a carga acontece de uma vez so, entao
--- particionar por data de ingestao criaria uma unica particao.
+-- NOT partitioned, on purpose: the load happens only once, so partitioning by
+-- ingestion date would create a single partition.
 -- ===========================================================================
 
 CREATE OR REPLACE TABLE `${PROJECT_ID}.bronze.transactions` AS

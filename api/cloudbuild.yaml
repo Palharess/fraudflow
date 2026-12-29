@@ -1,5 +1,5 @@
-# Build da imagem no Cloud Build, chamado pelo deploy.sh com o Dockerfile e o
-# nome da imagem como substituições.
+# Image build on Cloud Build, called by deploy.sh with the Dockerfile and the
+# image name as substitutions.
 steps:
   - name: gcr.io/cloud-builders/docker
     args: ["build", "-f", "${_DOCKERFILE}", "-t", "${_IMAGEM}", "."]

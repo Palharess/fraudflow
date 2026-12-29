@@ -1,12 +1,11 @@
 -- ===========================================================================
--- 30 · Modelo v1 — regressão logística (baseline)
+-- 30 · Model v1: logistic regression (baseline)
 --
--- TODAS as features do modelo nascem aqui dentro, no TRANSFORM. Esse é o
--- ponto central da arquitetura: o TRANSFORM é serializado junto com o modelo,
--- então quando ele for para o Vertex AI, a API vai aplicar
--- exatamente este código — não uma reimplementação em Python que diverge.
+-- ALL model features are created here, in the TRANSFORM. This is the core of the
+-- architecture: the TRANSFORM is serialized with the model, so whatever serves it
+-- applies exactly this code, not a Python reimplementation that drifts.
 --
--- A entrada é gold.ml_input, que é o espelho do contrato do evento do streaming.
+-- The input is gold.ml_input, which mirrors the streaming event contract.
 -- ===========================================================================
 
 CREATE OR REPLACE MODEL `${PROJECT_ID}.gold.fraud_logistic`
@@ -22,23 +21,23 @@ TRANSFORM (
   (EXTRACT(HOUR FROM transaction_ts) >= 22
    OR EXTRACT(HOUR FROM transaction_ts) <= 3)             AS is_night,
 
-  -- Idade completa na data da compra. O DATE_DIFF com YEAR conta viradas de
-  -- ano, não anos completos, então descontamos 1 quando o aniversário ainda
-  -- não passou. Calculada a partir de transaction_ts — NUNCA do unix_time,
-  -- que deixaria todo mundo sete anos mais novo sem emitir erro.
-  -- O aniversário é comparado como número (mês × 100 + dia): na exportação
-  -- para o Vertex AI, o < dentro do TRANSFORM só aceita argumentos numéricos.
+  -- Full years of age on the purchase date. DATE_DIFF with YEAR counts year
+  -- boundaries, not full years, so 1 is subtracted when the birthday has not come
+  -- yet. Computed from transaction_ts, NEVER from unix_time, which would make
+  -- everyone seven years younger without raising an error.
+  -- Birthdays are compared as a number (month × 100 + day): in an exported model,
+  -- the < inside the TRANSFORM only accepts numeric arguments.
   DATE_DIFF(DATE(transaction_ts), customer_dob, YEAR)
     - IF(EXTRACT(MONTH FROM DATE(transaction_ts)) * 100
            + EXTRACT(DAY FROM DATE(transaction_ts))
          < EXTRACT(MONTH FROM customer_dob) * 100
            + EXTRACT(DAY FROM customer_dob), 1, 0)        AS age,
 
-  -- Haversine em km. Escrito com ATAN2/SIN/COS/SQRT/POW de proposito:
-  -- ST_DISTANCE e ST_GEOGPOINT NAO constam na lista de funcoes que o BigQuery
-  -- aceita dentro do TRANSFORM ao exportar/implantar o modelo, e GEOGRAPHY e
-  -- um tipo proibido nesse caminho. Com ST_* o modelo TREINA normalmente, mas
-  -- o deploy no Vertex AI fica em risco. ACOS(-1) e o pi.
+  -- Haversine in km. Written with ATAN2/SIN/COS/SQRT/POW on purpose: ST_DISTANCE
+  -- and ST_GEOGPOINT are NOT in the list of functions BigQuery accepts inside the
+  -- TRANSFORM when exporting or deploying the model, and GEOGRAPHY is a forbidden
+  -- type there. With ST_* the model TRAINS normally, but serving it outside
+  -- BigQuery is at risk. ACOS(-1) is pi.
   2 * 6371.0 * ATAN2(
     SQRT(
       POW(SIN((merchant_lat - customer_lat) * ACOS(-1) / 360), 2)
@@ -56,12 +55,12 @@ TRANSFORM (
 
   city_pop,
 
-  --------------------------------------------------- passagem sem transformar
-  -- Coluna de corte temporal. Precisa sair do TRANSFORM sem alteração para
-  -- o DATA_SPLIT_COL enxergá-la. Não é feature.
+  --------------------------------------------------- passed through unchanged
+  -- Time split column. It must leave the TRANSFORM unchanged for DATA_SPLIT_COL
+  -- to see it. Not a feature.
   transaction_ts,
 
-  -- Rótulo.
+  -- Label.
   is_fraud
 )
 
@@ -69,18 +68,18 @@ OPTIONS (
   MODEL_TYPE               = 'LOGISTIC_REG',
   INPUT_LABEL_COLS         = ['is_fraud'],
 
-  -- Fraude é ~0,5% dos casos. Sem reponderar, o modelo aprende a responder
-  -- "não é fraude" sempre e exibe 99,5% de acurácia sem ter aprendido nada.
+  -- Frauds are ~0.5% of the cases. Without reweighting, the model learns to always
+  -- answer "not fraud" and shows 99.5% accuracy without having learned anything.
   AUTO_CLASS_WEIGHTS       = TRUE,
 
-  -- Recorte temporal: ordena pela coluna indicada e reserva as últimas linhas
-  -- para validação. Treina no passado, valida no período mais recente.
+  -- Time-based split: sorts by this column and reserves the last rows for
+  -- validation. Trains on the past, validates on the most recent period.
   DATA_SPLIT_METHOD        = 'SEQ',
   DATA_SPLIT_COL           = 'transaction_ts',
   DATA_SPLIT_EVAL_FRACTION = 0.20,
 
-  -- Registra e versiona no Vertex AI. Nao ha custo enquanto nao houver
-  -- endpoint implantado.
+  -- Registers and versions the model in Vertex AI. There is no cost while no
+  -- endpoint is deployed.
   MODEL_REGISTRY           = 'VERTEX_AI',
   VERTEX_AI_MODEL_ID       = 'fraudflow-logistic'
 ) AS

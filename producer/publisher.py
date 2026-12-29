@@ -1,31 +1,30 @@
-"""Gerador de eventos do FraudFlow: reproduz o fraudTest.csv no Pub/Sub.
+"""FraudFlow event generator: replays fraudTest.csv into Pub/Sub.
 
-As transações são publicadas na ordem do arquivo, que é cronológica, e
-continuam a linha do tempo de onde o histórico (fraudTrain) para. Cada linha
-vira um evento JSON com os campos de origem, nos nomes e no formato de texto do
-CSV: a tipagem e a limpeza são trabalho do pipeline. Ficam de fora o rótulo
-is_fraud, os dados pessoais (nome, endereço, gênero, profissão) e o unix_time.
+Transactions are published in file order, which is chronological, and continue the
+timeline from where the history (fraudTrain) stops. Each row becomes a JSON event
+with the source fields, using the names and text format of the CSV: typing and
+cleaning are the pipeline's job. Left out: the is_fraud label, personal data (name,
+address, gender, job) and unix_time.
 
-O horário da transação é o original. O horário real da publicação vai no campo
-published_at.
+The transaction time is the original one. The actual publishing time goes in the
+published_at field.
 
-Com --invalidos N, o gerador intercala N eventos inválidos sintéticos, com ids
-próprios, para demonstrar a tabela de erros. As transações reais não são
-alteradas.
+With --invalidos N, the generator mixes in N synthetic invalid events, with their own
+ids, to exercise the error table. Real transactions are not altered.
 
-Com --cursor gs://.../cursor.json (ou a variável GERADOR_CURSOR), o gerador
-começa na linha guardada ali e, ao terminar, grava a próxima. É assim que ele
-roda como Cloud Run Job (producer/deploy.sh): cada execução continua de onde a
-anterior parou. O cursor só avança sobre o que o Pub/Sub confirmou; se a
-publicação falhar no meio, a próxima execução repete as linhas sem
-confirmação, e as repetições são descartadas adiante (atributo transaction_id
-no Dataflow e a view da Gold).
+With --cursor gs://.../cursor.json (or the GERADOR_CURSOR variable), the generator
+starts at the row stored there and, when it finishes, saves the next one. This is how
+it runs as a Cloud Run Job (producer/deploy.sh): each execution continues where the
+previous one stopped. The cursor only advances over what Pub/Sub has confirmed; if
+publishing fails midway, the next execution repeats the unconfirmed rows, and the
+repeats are dropped downstream (transaction_id attribute in Dataflow and the Gold
+view).
 
-Uso:
+Usage:
     python publisher.py --taxa 20 --limite 2000
     python publisher.py --taxa 20 --limite 2000 --invalidos 12
-    python publisher.py --inicio 2000 --taxa 50          # continua de onde parou
-    python publisher.py --simular --limite 3             # só imprime, não publica
+    python publisher.py --inicio 2000 --taxa 50          # continue from a given row
+    python publisher.py --simular --limite 3             # only print, do not publish
     python publisher.py --cursor gs://B/gerador/cursor.json --duracao 600 --taxa 5
 """
 import argparse
@@ -41,14 +40,14 @@ from itertools import islice
 
 ORIGEM = "gs://fraudflow-pdm-gps-data/holdout/fraudTest.csv"
 
-# Campos publicados, com os nomes do CSV de origem.
+# Published fields, with the source CSV names.
 CAMPOS = (
     "trans_num", "trans_date_trans_time", "cc_num", "merchant", "category",
     "amt", "lat", "long", "state", "city_pop", "dob", "merch_lat", "merch_long",
 )
 
-# Eventos inválidos de teste: o motivo que o pipeline deve registrar e como o
-# evento é estragado. O último não é nem JSON.
+# Invalid test events: the reason the pipeline is expected to record and how the
+# event is broken. The last one is not even JSON.
 INVALIDOS = (
     ("valor_nao_positivo",                   lambda e: {**e, "amt": "-12.50"}),
     ("tipo_invalido:trans_date_trans_time",  lambda e: {**e, "trans_date_trans_time": "2020-13-45 25:61:00"}),
@@ -67,7 +66,7 @@ def _blob(caminho):
 
 
 def ler_cursor(caminho):
-    """Próxima linha a publicar, guardada pela execução anterior (0 se não houver)."""
+    """Next row to publish, saved by the previous execution (0 if there is none)."""
     blob = _blob(caminho)
     if not blob.exists():
         return 0
@@ -81,13 +80,13 @@ def gravar_cursor(caminho, proxima_linha):
 
 
 def linhas_csv(origem):
-    """Lê o CSV linha a linha, sem baixar o arquivo inteiro."""
+    """Reads the CSV row by row, without downloading the whole file."""
     if origem.startswith("gs://"):
         from google.cloud import storage
 
         bucket, _, nome = origem.removeprefix("gs://").partition("/")
-        # Blocos de 1 MiB (~3.800 transações). O padrão da biblioteca é 40 MiB,
-        # e o primeiro evento esperava o bloco inteiro chegar.
+        # 1 MiB chunks (~3,800 transactions). The library default is 40 MiB, and the
+        # first event had to wait for the whole chunk.
         arquivo = storage.Client().bucket(bucket).blob(nome).open(
             "r", encoding="utf-8", newline="", chunk_size=1024 * 1024)
     else:
@@ -105,23 +104,23 @@ def evento_valido(linha):
 
 
 def evento_invalido(base, numero):
-    """O n-ésimo evento inválido, a partir de um evento real copiado."""
+    """The nth invalid event, built from a copy of a real one."""
     motivo, estragar = INVALIDOS[numero % len(INVALIDOS)]
     transaction_id = f"teste-invalido-{uuid.uuid4().hex[:12]}"
     if estragar is None:
-        dados = f'{{"trans_num": "{transaction_id}", "amt": '.encode()   # JSON cortado
+        dados = f'{{"trans_num": "{transaction_id}", "amt": '.encode()   # truncated JSON
     else:
         dados = json.dumps(estragar({**base, "trans_num": transaction_id, "published_at": agora()})).encode()
     return transaction_id, motivo, dados
 
 
 class Destino:
-    """Publica no Pub/Sub, ou só imprime com --simular."""
+    """Publishes to Pub/Sub, or only prints with --simular."""
 
     def __init__(self, projeto, topico, simular):
         self.simular = simular
-        self.pendentes = []           # (futuro, é transação real?)
-        self.validos_confirmados = 0  # transações reais que o Pub/Sub confirmou
+        self.pendentes = []           # (future, is it a real transaction?)
+        self.validos_confirmados = 0  # real transactions Pub/Sub has confirmed
         if not simular:
             from google.cloud import pubsub_v1
 
@@ -139,8 +138,8 @@ class Destino:
             self.confirmar()
 
     def confirmar(self):
-        """Espera o Pub/Sub confirmar o que foi enviado, em ordem. Uma falha
-        interrompe; o que veio antes dela continua contado como confirmado."""
+        """Waits for Pub/Sub to confirm what was sent, in order. A failure interrupts;
+        what came before it still counts as confirmed."""
         for i, (futuro, valido) in enumerate(self.pendentes):
             try:
                 futuro.result(timeout=60)
@@ -152,8 +151,8 @@ class Destino:
 
 
 def _interromper(*_):
-    # O Cloud Run manda SIGTERM ao parar um job: vira o mesmo caminho do Ctrl+C,
-    # que confirma o que está pendente e grava o cursor.
+    # Cloud Run sends SIGTERM when it stops a job: take the same path as Ctrl+C,
+    # which confirms what is pending and saves the cursor.
     raise KeyboardInterrupt
 
 
@@ -161,18 +160,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--projeto", default="fraudflow-pdm-gps")
     parser.add_argument("--topico", default="transactions")
-    parser.add_argument("--origem", default=ORIGEM, help="CSV no GCS (gs://...) ou local")
-    parser.add_argument("--taxa", type=float, default=20, help="eventos por segundo")
-    parser.add_argument("--limite", type=int, default=None, help="quantas transações publicar")
+    parser.add_argument("--origem", default=ORIGEM, help="CSV in GCS (gs://...) or local")
+    parser.add_argument("--taxa", type=float, default=20, help="events per second")
+    parser.add_argument("--limite", type=int, default=None, help="how many transactions to publish")
     parser.add_argument("--inicio", type=int, default=None,
-                        help="pula as N primeiras linhas (padrão: o cursor, ou 0)")
+                        help="skips the first N rows (default: the cursor, or 0)")
     parser.add_argument("--cursor", default=os.environ.get("GERADOR_CURSOR"),
-                        help="gs://.../cursor.json: de onde começar e onde gravar até onde foi")
-    parser.add_argument("--duracao", type=float, default=None, help="para depois de N segundos")
-    parser.add_argument("--invalidos", type=int, default=0, help="eventos inválidos de teste a intercalar")
+                        help="gs://.../cursor.json: where to start from and where to save the progress")
+    parser.add_argument("--duracao", type=float, default=None, help="stops after N seconds")
+    parser.add_argument("--invalidos", type=int, default=0, help="invalid test events to mix in")
     parser.add_argument("--intervalo-invalidos", type=int, default=25,
-                        help="um inválido a cada N transações válidas")
-    parser.add_argument("--simular", action="store_true", help="imprime em vez de publicar")
+                        help="one invalid event every N valid transactions")
+    parser.add_argument("--simular", action="store_true", help="prints instead of publishing")
     args = parser.parse_args()
 
     if args.inicio is None:
@@ -186,15 +185,15 @@ def main():
     inicio = time.monotonic()
     proximo_envio = None
 
-    print(f"Publicando {args.origem} → {args.topico} a {args.taxa:g} eventos/s "
-          f"(linhas {args.inicio} a {fim if fim is not None else 'fim'})", file=sys.stderr)
+    print(f"Publishing {args.origem} → {args.topico} at {args.taxa:g} events/s "
+          f"(rows {args.inicio} to {fim if fim is not None else 'end'})", file=sys.stderr)
     try:
         for linha in islice(linhas_csv(args.origem), args.inicio, fim):
             if args.duracao is not None and proximo_envio is not None \
                     and time.monotonic() - inicio >= args.duracao:
                 break
             if proximo_envio is None:
-                print(f"  primeira linha lida em {time.monotonic() - inicio:.1f} s", file=sys.stderr)
+                print(f"  first row read in {time.monotonic() - inicio:.1f} s", file=sys.stderr)
                 inicio = proximo_envio = time.monotonic()
             evento = evento_valido(linha)
             if ultima is not None and evento["trans_date_trans_time"] < ultima:
@@ -202,7 +201,7 @@ def main():
             primeira = primeira or evento["trans_date_trans_time"]
             ultima = evento["trans_date_trans_time"]
 
-            # O atributo transaction_id permite ao Dataflow descartar reenvios.
+            # The transaction_id attribute lets Dataflow drop repeats.
             destino.publicar(json.dumps(evento).encode(), valido=True,
                              transaction_id=evento["trans_num"], fonte="replay-fraudTest")
             validos += 1
@@ -214,8 +213,8 @@ def main():
                                  fonte="teste-invalido", motivo_esperado=motivo)
                 invalidos += 1
 
-            # Ritmo constante. Se a leitura do arquivo atrasou (um bloco novo
-            # chegando do GCS), o ritmo recomeça dali, sem rajada para compensar.
+            # Steady pace. If reading the file was slow (a new chunk coming from GCS),
+            # the pace restarts from there, with no burst to catch up.
             proximo_envio += (2 if com_invalido else 1) / args.taxa
             espera = proximo_envio - time.monotonic()
             if espera > 0:
@@ -223,9 +222,9 @@ def main():
             elif espera < -1:
                 proximo_envio = time.monotonic()
             if validos % 200 == 0:
-                print(f"  {validos} transações · última de {ultima}", file=sys.stderr)
+                print(f"  {validos} transactions · latest from {ultima}", file=sys.stderr)
     except KeyboardInterrupt:
-        print("\nInterrompido.", file=sys.stderr)
+        print("\nInterrupted.", file=sys.stderr)
     finally:
         try:
             destino.confirmar()
@@ -233,15 +232,15 @@ def main():
             proxima = args.inicio + destino.validos_confirmados
             if args.cursor and not args.simular:
                 gravar_cursor(args.cursor, proxima)
-                print(f"Cursor gravado em {args.cursor}: próxima linha {proxima}", file=sys.stderr)
+                print(f"Cursor saved to {args.cursor}: next row {proxima}", file=sys.stderr)
 
     segundos = time.monotonic() - inicio
-    print(f"\n{validos} transações e {invalidos} inválidos de teste em {segundos:.0f} s "
+    print(f"\n{validos} transactions and {invalidos} invalid test events in {segundos:.0f} s "
           f"({(validos + invalidos) / max(segundos, 1e-9):.1f}/s)", file=sys.stderr)
-    print(f"Período reproduzido: {primeira} → {ultima}", file=sys.stderr)
+    print(f"Replayed period: {primeira} → {ultima}", file=sys.stderr)
     if fora_de_ordem:
-        print(f"Atenção: {fora_de_ordem} transações fora de ordem cronológica", file=sys.stderr)
-    print(f"Para continuar: --inicio {proxima}", file=sys.stderr)
+        print(f"Warning: {fora_de_ordem} transactions out of chronological order", file=sys.stderr)
+    print(f"To continue: --inicio {proxima}", file=sys.stderr)
 
 
 if __name__ == "__main__":
